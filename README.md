@@ -1,46 +1,74 @@
 # go-game
 
-A Go (the board game) project built around one rules engine:
+[![ci](https://github.com/leejianrong/go-game/actions/workflows/ci.yml/badge.svg)](https://github.com/leejianrong/go-game/actions/workflows/ci.yml)
 
-- **Watch** games on a board in the browser, and replay saved SGF files
-- **Train** RL agents in a Gymnasium environment
-- **Play** against a bot you trained, as a human
-- **Compete**: write a bot against one `Agent` interface and enter it in a tournament with other people's bots
+A Go (the board game) arena for bots you write. One rules engine to watch games, train RL agents,
+play a bot you trained, and rank everyone's algorithms in a tournament.
 
-## Status
+> **Status: pre-alpha.** The rules engine, SGF files and a random bot work. The bot interface,
+> web board, Gymnasium environment and tournament runner are planned. See the
+> [board](https://github.com/users/leejianrong/projects/2) and [slices](docs/SLICES.md).
 
-Implementation is underway in V1 (the rules engine and terminal demo).
+```mermaid
+flowchart LR
+    E[Go engine<br/>rules, superko, scoring, SGF]:::built
+    B[Bots<br/>random, MCTS, minimax, RL] --> M[Match runner]
+    M --> E
+    G[Gymnasium env] --> E
+    W[Web board<br/>watch, replay, play] --> E
+    T[Tournament runner<br/>round robin, Elo] --> M
+    classDef built fill:#dcefe9,stroke:#0e6b58
+```
 
-- [`docs/KANBAN.md`](docs/KANBAN.md): current tasks and status
-- [`docs/PLAN.md`](docs/PLAN.md): problem, scope, requirements, shape
-- [`docs/SLICES.md`](docs/SLICES.md): eight build slices with test plans
-- [`docs/adr/`](docs/adr): seven architecture decisions
-- [`docs/QUESTIONS.md`](docs/QUESTIONS.md): decision register
-- [`docs/plan.html`](docs/plan.html): the original decision page (superseded by the above)
+Green is built. Everything else is on the roadmap.
 
-## Development
+## Quick start
+
+Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-ruff check .
+git clone https://github.com/leejianrong/go-game && cd go-game
+make install
+uv run python -m goarena.demo --seed 1 --out game.sgf
 ```
 
-## Replay a game
-
-After installing the package, run `goarena show path/to/game.sgf` to print
-the final board, area score, and recorded result when present. Replay follows
-the first game's main line on a square 5×5 to 19×19 board.
-
-## Layout
+Two random bots play a 9x9 game (`X` black, `O` white):
 
 ```
-src/goarena/   package (engine, agents, env, web, tournament will live here)
-tests/         tests
-docs/          plan and decision register
+  A B C D E F G H J
+9 . X X X O O O O .
+8 X X X O O O . O O
+7 X X X O O O O O O
+6 . X O O O . O O O
+5 X X X X O O O O O
+4 X O O X O . O O O
+3 X X O O O O . O .
+2 . X X X X O O O O
+1 X X X X X O O O .
+96 moves. Black 30, White 58.5. White wins
+Saved game.sgf
 ```
+
+Replay any saved game, and check engine speed:
+
+```bash
+uv run goarena show game.sgf    # final board, area score and recorded result
+make bench                      # random playouts on 9x9, about 18k moves/s here
+```
+
+## How it plays
+
+- Chinese area scoring, positional superko, komi 7.5, suicide illegal, so there are no draws
+- 9x9 by default, 5x5 to 19x19 supported
+- Games are plain [SGF](https://www.red-bean.com/sgf/) files that any Go viewer can open
+
+Why these choices: [docs/adr/](docs/adr/). Full plan: [docs/PLAN.md](docs/PLAN.md).
+
+## Contributing
+
+Bug reports and ideas go in [issues](https://github.com/leejianrong/go-game/issues). To work on
+the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
