@@ -10,3 +10,5 @@ runs/
 *.pt
 *.ckpt
 .env
+.claude/settings.local.json
+.worktrees/

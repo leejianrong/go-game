@@ -12,13 +12,18 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.4"]
+dev = ["pytest>=7", "ruff>=0.4", "pip-audit>=2.7"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/goarena"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+  "integration: needs a subprocess, files or a local server (CI-only layer)",
+  "e2e: drives a real browser against a running server (CI-only layer)",
+]
 
 [tool.ruff]
 line-length = 100
