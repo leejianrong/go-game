@@ -45,3 +45,7 @@ supersedes it instead of editing an accepted one.
 
 Add them with `uv add` (runtime) or `uv add --optional dev` and commit `uv.lock`. Never commit
 `.env` files, model checkpoints or `runs/`.
+
+## License
+
+By contributing you agree that your work is licensed under the [Apache License 2.0](LICENSE).
