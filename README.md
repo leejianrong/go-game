@@ -9,8 +9,9 @@ A Go (the board game) project built around one rules engine:
 
 ## Status
 
-Planning is done, implementation starts at slice V1 (the rules engine).
+Implementation is underway in V1 (the rules engine and terminal demo).
 
+- [`docs/KANBAN.md`](docs/KANBAN.md): current tasks and status
 - [`docs/PLAN.md`](docs/PLAN.md): problem, scope, requirements, shape
 - [`docs/SLICES.md`](docs/SLICES.md): eight build slices with test plans
 - [`docs/adr/`](docs/adr): seven architecture decisions
@@ -25,6 +26,12 @@ pip install -e ".[dev]"
 pytest
 ruff check .
 ```
+
+## Replay a game
+
+After installing the package, run `goarena show path/to/game.sgf` to print
+the final board, area score, and recorded result when present. Replay follows
+the first game's main line on a square 5×5 to 19×19 board.
 
 ## Layout
 

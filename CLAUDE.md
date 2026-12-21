@@ -8,7 +8,7 @@ Trust the code over these docs where they disagree, and fix the docs in the same
 
 | Slice | State |
 |---|---|
-| V1 rules engine | not started (issue #1) |
+| V1 rules engine | in progress (issue #1), with the random-agent demo and benchmark pending |
 | V2-V8 | not started (issues #2-#8) |
 
 Plan: `docs/PLAN.md`. Slices and acceptance tests: `docs/SLICES.md`. Decisions: `docs/adr/`. Board: https://github.com/users/leejianrong/projects/2
