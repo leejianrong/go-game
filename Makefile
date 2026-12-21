@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test test-integration check hooks audit clean
+.PHONY: bench help install lint fmt test test-integration check hooks audit clean
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-18s %s\n",$$1,$$2}'
@@ -20,6 +20,9 @@ test:  ## Fast layer: unit tests, no infra (this is the pre-push gate)
 
 test-integration:  ## Slow layer: integration tests (CI also runs this)
 	uv run pytest tests/integration -m integration
+
+bench:  ## Random-playout speed on 9x9 (fails under 2000 moves/s)
+	uv run python scripts/bench_random.py
 
 check: lint test  ## Everything the pre-push hook runs
 
