@@ -7,7 +7,7 @@ name = "goarena"
 version = "0.0.1"
 description = "A Go (the board game) engine, Gymnasium environment, web board and bot tournament runner."
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
