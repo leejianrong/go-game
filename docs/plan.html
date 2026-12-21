@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go arena plan</title>
+<meta name="claude:search" content="A planning page for a Go (the board game) project: a rules engine with a visual board, a Gymnasium environment for reinforcement learning, human-versus-bot play, and a tournament runner for bots written by friends. Shows six open decisions with recommendations and trade-offs, assumed defaults, an architecture diagram and a sequence of build slices. Reply helper at the bottom copies your answers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: single reading column, decisions as cards with a pick-one row, diagram and slices below. */
+:root{
+  --bg:#f4f6f5; --surface:#ffffff; --ink:#15221d; --muted:#5a6b64; --line:#d8e0dc;
+  --accent:#0e6b58; --accent-soft:#dcefe9; --flag:#b4530a; --flag-soft:#fbe9d6;
+  --display:'Bricolage Grotesque',system-ui,sans-serif; --body:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --stone-b:#101513; --stone-w:#f7f8f6; --board:#d9c08a;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1714; --surface:#17211d; --ink:#e6eee9; --muted:#97a8a0; --line:#2a3832;
+  --accent:#5ec9ad; --accent-soft:#15332b; --flag:#f0a15c; --flag-soft:#3a2713; --board:#8a7440; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1714; --surface:#17211d; --ink:#e6eee9; --muted:#97a8a0; --line:#2a3832;
+  --accent:#5ec9ad; --accent-soft:#15332b; --flag:#f0a15c; --flag-soft:#3a2713; --board:#8a7440; color-scheme:dark;}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--body)}
+main{max-width:920px;margin:0 auto;padding:40px 20px 80px;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.02em}
+h2{font-size:1.6rem;letter-spacing:-.01em}
+h3{font-size:1.1rem}
+p{margin:0;max-width:68ch}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:var(--accent-soft);padding:1px 6px;border-radius:4px}
+.sub{color:var(--muted)}
+section{display:flex;flex-direction:column;gap:20px}
+.kicker{font:500 .78rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+
+.hero{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:center}
+.hero svg{width:200px;height:200px;border-radius:8px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip{font:500 .8rem var(--mono);border:1px solid var(--line);background:var(--surface);padding:3px 10px;border-radius:99px}
+@media(max-width:620px){.hero{grid-template-columns:1fr}.hero svg{width:140px;height:140px}}
+
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.goal{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.goal b{font-family:var(--display)}
+.goal span{color:var(--muted);font-size:.93rem}
+
+.fork{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--flag);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.fork header{display:flex;gap:12px;align-items:baseline}
+.fid{font:600 .85rem var(--mono);color:var(--flag);background:var(--flag-soft);padding:2px 8px;border-radius:4px;flex:none}
+.opts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin:0;padding:0;border:0;min-width:0}
+.opt{position:relative;border:1px solid var(--line);border-radius:8px;padding:12px 12px 12px 38px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:.93rem}
+.opt input{position:absolute;left:12px;top:15px;accent-color:var(--accent)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.opt strong{font-weight:600}
+.opt .rec{font:600 .7rem var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+.opt small{color:var(--muted);font-size:.86rem;line-height:1.45}
+.changes{font-size:.92rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+.changes b{color:var(--ink)}
+
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+figure svg{display:block;min-width:700px;width:100%;height:auto}
+figure text{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+figure .t2{fill:var(--muted);font-size:11px}
+figure .box{fill:var(--bg);stroke:var(--line);stroke-width:1.2}
+figure .core{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6}
+figure .arrow{stroke:var(--muted);stroke-width:1.3;fill:none}
+figcaption{color:var(--muted);font-size:.88rem;margin-top:10px}
+
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.92rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 .75rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td:first-child{font:500 .85rem var(--mono);white-space:nowrap}
+
+ol.slices{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.slice{counter-increment:s;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 14px 60px;position:relative;display:flex;flex-direction:column;gap:4px}
+.slice::before{content:counter(s);position:absolute;left:16px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--stone-b);color:var(--stone-w);display:grid;place-items:center;font:600 .9rem var(--mono)}
+.slice:nth-child(even)::before{background:var(--stone-w);color:var(--stone-b);border:1.5px solid var(--stone-b)}
+.slice.risk{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.slice b{font-family:var(--display)}
+.slice span{color:var(--muted);font-size:.92rem}
+.tag{font:600 .68rem var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+
+.reply{background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px}
+pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font:.85rem/1.5 var(--mono);white-space:pre-wrap;overflow-x:auto}
+textarea{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-height:64px;resize:vertical}
+button{font:600 .92rem var(--body);background:var(--accent);color:var(--bg);border:0;border-radius:8px;padding:10px 16px;cursor:pointer;align-self:flex-start}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.risks{display:flex;flex-direction:column;gap:8px;padding-left:20px;margin:0}
+@media(prefers-reduced-motion:no-preference){.opt{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<main>
+
+<section class="hero">
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="kicker">Planning · /plan-new-project</div>
+    <h1>A Go arena for bots you write, train and enter in a tournament</h1>
+    <p class="sub">One rules engine, four ways to use it: watch it, play it as a human, train an RL agent on it, and pit algorithms against each other. This page lists what I decided, what I assumed, and six choices that are yours.</p>
+    <div class="facts"><span class="chip">9×9 default</span><span class="chip">Python</span><span class="chip">6 decisions for you</span><span class="chip">8 build slices</span></div>
+  </div>
+  <svg viewBox="0 0 200 200" role="img" aria-label="A small 9 by 9 Go board with a few black and white stones">
+    <rect width="200" height="200" fill="var(--board)"/>
+    <g stroke="#3a2f14" stroke-width="1" opacity=".75">
+      <path d="M20 20H180M20 40H180M20 60H180M20 80H180M20 100H180M20 120H180M20 140H180M20 160H180M20 180H180"/>
+      <path d="M20 20V180M40 20V180M60 20V180M80 20V180M100 20V180M120 20V180M140 20V180M160 20V180M180 20V180"/>
+    </g>
+    <g fill="#3a2f14"><circle cx="60" cy="60" r="2.5"/><circle cx="140" cy="60" r="2.5"/><circle cx="100" cy="100" r="2.5"/><circle cx="60" cy="140" r="2.5"/><circle cx="140" cy="140" r="2.5"/></g>
+    <g fill="#101513"><circle cx="60" cy="60" r="8.5"/><circle cx="80" cy="60" r="8.5"/><circle cx="100" cy="80" r="8.5"/><circle cx="120" cy="140" r="8.5"/><circle cx="60" cy="100" r="8.5"/></g>
+    <g fill="#f7f8f6" stroke="#101513" stroke-width=".6"><circle cx="80" cy="80" r="8.5"/><circle cx="100" cy="100" r="8.5"/><circle cx="140" cy="60" r="8.5"/><circle cx="140" cy="120" r="8.5"/><circle cx="100" cy="140" r="8.5"/></g>
+  </svg>
+</section>
+
+<section>
+  <div class="kicker">What you asked for</div>
+  <div class="goals">
+    <div class="goal"><b>See the board</b><span>Visualize games live and replay finished ones.</span></div>
+    <div class="goal"><b>Gym environment</b><span>Train RL agents; two bots can also play each other.</span></div>
+    <div class="goal"><b>Play your bot</b><span>Sit down as a human against a bot you trained.</span></div>
+    <div class="goal"><b>One bot interface</b><span>Minimax, MCTS, RL: all implement the same contract.</span></div>
+    <div class="goal"><b>Tournaments</b><span>You and friends enter bots and get a ranking.</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Shape of the system</div>
+  <h2>One engine, every surface goes through it</h2>
+  <p>The engine has no dependency on Gymnasium, the web, or any bot. Every surface calls the same <code>play(move)</code> so rules can never differ between training and the tournament.</p>
+  <figure>
+    <svg viewBox="0 0 760 330" role="img" aria-label="Diagram: the Go engine in the center, with the Gymnasium env, web UI, match runner, and tournament runner around it, and bots plugging into the match runner through the Agent interface.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+      <rect class="core" x="290" y="120" width="180" height="90" rx="10"/>
+      <text x="380" y="152" text-anchor="middle" style="font-weight:600;font-size:14px">Go engine</text>
+      <text class="t2" x="380" y="172" text-anchor="middle">rules · superko · scoring</text>
+      <text class="t2" x="380" y="190" text-anchor="middle">SGF in / out</text>
+
+      <rect class="box" x="30" y="30" width="190" height="60" rx="8"/>
+      <text x="125" y="56" text-anchor="middle">Gymnasium env</text><text class="t2" x="125" y="74" text-anchor="middle">RL training, opponent injected</text>
+      <rect class="box" x="30" y="240" width="190" height="60" rx="8"/>
+      <text x="125" y="266" text-anchor="middle">Web UI</text><text class="t2" x="125" y="284" text-anchor="middle">watch · replay · human plays</text>
+      <rect class="box" x="540" y="30" width="190" height="60" rx="8"/>
+      <text x="635" y="56" text-anchor="middle">Match runner</text><text class="t2" x="635" y="74" text-anchor="middle">A vs B, one game, SGF out</text>
+      <rect class="box" x="540" y="240" width="190" height="60" rx="8"/>
+      <text x="635" y="266" text-anchor="middle">Tournament runner</text><text class="t2" x="635" y="284" text-anchor="middle">round robin · Elo · report</text>
+      <rect class="box" x="290" y="30" width="180" height="46" rx="8"/>
+      <text x="380" y="58" text-anchor="middle">CLI (--json, exit codes)</text>
+
+      <path class="arrow" marker-end="url(#ah)" d="M220 62L290 130"/>
+      <path class="arrow" marker-end="url(#ah)" d="M220 270L290 200"/>
+      <path class="arrow" marker-end="url(#ah)" d="M540 62L470 130"/>
+      <path class="arrow" marker-end="url(#ah)" d="M635 240L635 100" />
+      <path class="arrow" marker-end="url(#ah)" d="M380 76L380 120"/>
+
+      <rect class="box" x="290" y="248" width="180" height="52" rx="8" stroke-dasharray="5 4"/>
+      <text x="380" y="272" text-anchor="middle">Bots (Agent interface)</text><text class="t2" x="380" y="290" text-anchor="middle">random · MCTS · minimax · RL</text>
+      <path class="arrow" marker-end="url(#ah)" d="M470 274L540 270"/>
+      <path class="arrow" marker-end="url(#ah)" d="M290 274L220 270"/>
+    </svg>
+    <figcaption>Bots plug into the match runner (and the web UI as a human's opponent) through a single <code>Agent</code> interface. In tournaments each bot runs in its own subprocess.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="kicker">Your call</div>
+  <h2>Six decisions</h2>
+  <p>Each has my recommendation selected. Change any you disagree with, then use the reply box at the bottom to copy your answers back into the chat.</p>
+
+  <!-- F1 -->
+  <div class="fork" id="F1">
+    <header><span class="fid">F1</span><h3>Which language is the core written in?</h3></header>
+    <fieldset class="opts">
+      <legend class="sr" hidden>F1</legend>
+      <label class="opt"><input type="radio" name="f1" id="f1-a" value="Python core" checked><span class="rec">Recommended</span><strong>Python</strong><small>Gymnasium, PyTorch and stable-baselines3 are Python, and friends are most likely to write bots in it. A numpy engine is fast enough for 9×9.</small></label>
+      <label class="opt"><input type="radio" name="f1" id="f1-b" value="Go or Rust core with Python bindings"><strong>Go / Rust with Python bindings</strong><small>Much faster engine and better for 19×19 and heavy MCTS. Build and packaging cost lands on every user, and bindings add friction for friends.</small></label>
+    </fieldset>
+    <div class="changes"><b>What changes:</b> the engine speed ceiling versus how easy it is for others to write and run bots. A fast engine can be swapped in later behind the same interface if Python is too slow.</div>
+  </div>
+
+  <!-- F2 -->
+  <div class="fork" id="F2">
+    <header><span class="fid">F2</span><h3>How do bots plug in, and how are they isolated?</h3></header>
+    <fieldset class="opts">
+      <label class="opt"><input type="radio" name="f2" id="f2-a" value="Python Agent class, subprocess in tournaments, GTP adapter later" checked><span class="rec">Recommended</span><strong>Python <code>Agent</code> class, subprocess in tournaments</strong><small><code>select_move(state, time_limit)</code>. Tournament runs each bot in its own process with a per-move timeout. A GTP adapter later admits non-Python bots and GNU Go.</small></label>
+      <label class="opt"><input type="radio" name="f2" id="f2-b" value="In-process only"><strong>In-process only</strong><small>Simplest and fastest to build. A hung or crashing bot takes down the whole tournament.</small></label>
+      <label class="opt"><input type="radio" name="f2" id="f2-c" value="GTP-first (subprocess protocol for every bot)"><strong>GTP-first</strong><small>Any language works from day one. Harder for a friend to write a first bot, and RL bots need a wrapper process.</small></label>
+    </fieldset>
+    <div class="changes"><b>What changes:</b> the contract your friends code against, and whether a crash or infinite loop in one bot can ruin a run. Subprocess isolation stops hangs; it is not a security sandbox.</div>
+  </div>
+
+  <!-- F3 -->
+  <div class="fork" id="F3">
+    <header><span class="fid">F3</span><h3>What shape is the RL environment?</h3></header>
+    <fieldset class="opts">
+      <label class="opt"><input type="radio" name="f3" id="f3-a" value="Gymnasium single-agent env with injectable opponent" checked><span class="rec">Recommended</span><strong>Gymnasium, opponent injected</strong><small>You pass a random bot, MCTS, or a frozen checkpoint as the opponent. Works with every standard RL library. Engine stays gym-free so a PettingZoo wrapper is cheap later.</small></label>
+      <label class="opt"><input type="radio" name="f3" id="f3-b" value="PettingZoo two-player AEC env first"><strong>PettingZoo (two agents) first</strong><small>Native self-play and a closer fit to a two-player game. Fewer RL libraries support it directly.</small></label>
+    </fieldset>
+    <div class="changes"><b>What changes:</b> how you write the training loop and which libraries work without glue. Observations will be stacked planes (own stones, opponent stones, legal moves, last move) and a flat action space of board points plus pass, with an action mask.</div>
+  </div>
+
+  <!-- F4 -->
+  <div class="fork" id="F4">
+    <header><span class="fid">F4</span><h3>How do you see the board and play as a human?</h3></header>
+    <fieldset class="opts">
+      <label class="opt"><input type="radio" name="f4" id="f4-a" value="Local web UI (FastAPI + browser canvas)" checked><span class="rec">Recommended</span><strong>Local web UI</strong><small>One UI for human vs bot, spectating a bot match live, and replaying SGF games. Works from WSL via a browser, and your friends can open tournament replays.</small></label>
+      <label class="opt"><input type="radio" name="f4" id="f4-b" value="Terminal ASCII board"><strong>Terminal ASCII</strong><small>Fastest to build. Poor for humans on a real game and no replay scrubbing.</small></label>
+      <label class="opt"><input type="radio" name="f4" id="f4-c" value="pygame desktop window"><strong>pygame desktop</strong><small>Familiar to game developers. Awkward under WSL and does not help anyone view results remotely.</small></label>
+    </fieldset>
+    <div class="changes"><b>What changes:</b> adds a web server and a small front end, and decides where human clicks enter the engine. The terminal board still ships as a debugging aid either way.</div>
+  </div>
+
+  <!-- F5 -->
+  <div class="fork" id="F5">
+    <header><span class="fid">F5</span><h3>Do we ship a trained RL agent in this milestone?</h3></header>
+    <fieldset class="opts">
+      <label class="opt"><input type="radio" name="f5" id="f5-a" value="No trained agent shipped; env + random + MCTS baselines + checkpoint-loading template" checked><span class="rec">Recommended</span><strong>No: env, baselines, template</strong><small>Ship a random bot, an MCTS baseline, and a documented template for loading your own checkpoint as an Agent. You do the training.</small></label>
+      <label class="opt"><input type="radio" name="f5" id="f5-b" value="Yes, ship a reference PPO or self-play trainer"><strong>Yes: reference trainer</strong><small>Gives a working end-to-end demo. Adds PyTorch, and whether training on 9×9 produces anything strong is a research question, not a build task.</small></label>
+    </fieldset>
+    <div class="changes"><b>What changes:</b> one extra slice and a heavy dependency. Choosing yes means a time-boxed spike first, so a weak result does not stall the rest.</div>
+  </div>
+
+  <!-- F6 -->
+  <div class="fork" id="F6">
+    <header><span class="fid">F6</span><h3>Tournament format and rating?</h3></header>
+    <fieldset class="opts">
+      <label class="opt"><input type="radio" name="f6" id="f6-a" value="Round robin, both colours, Elo/Bradley-Terry, per-move timeout" checked><span class="rec">Recommended</span><strong>Round robin + Elo</strong><small>Every pair plays both colours, N games each, fixed seed. Output: ranking, win matrix, every game saved as SGF. Per-move limit, default 5 s.</small></label>
+      <label class="opt"><input type="radio" name="f6" id="f6-b" value="Swiss or knockout"><strong>Swiss / knockout</strong><small>Scales to many entrants. Noisy with only a handful of bots, and one unlucky game can eliminate a strong one.</small></label>
+      <label class="opt"><input type="radio" name="f6" id="f6-c" value="Round robin with total-time clock per player"><strong>Round robin + total game clock</strong><small>Closer to real Go time control. Every bot must manage its own time budget, which needs more engine and interface plumbing.</small></label>
+    </fieldset>
+    <div class="changes"><b>What changes:</b> the report format and the contract for bot authors (per move or per game time). Color balance matters in Go because black moves first, so both colours are required in every format.</div>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Defaults I chose for you</div>
+  <h2>Assumed, change if wrong</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>ID</th><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td>Chinese area scoring, positional superko, komi 7.5, suicide illegal, game ends on two passes or a move cap</td><td>No draws, simple win/loss reward for RL, one rules module that can be swapped</td></tr>
+      <tr><td>A2</td><td>9×9 default, configurable 5 to 19</td><td>Tractable for RL, minimax and MCTS on a laptop</td></tr>
+      <tr><td>A3</td><td>A move is <code>(row, col)</code> or <code>PASS</code>; a game is an SGF-serializable move list; bots have a name and version</td><td>Games replay and survive export</td></tr>
+      <tr><td>A4</td><td>Games saved as SGF, tournament results as JSON and CSV</td><td>Human-readable and diffable, no database</td></tr>
+      <tr><td>A5</td><td>Illegal move, crash or timeout loses the game and is logged</td><td>Tournaments must always finish</td></tr>
+      <tr><td>A6</td><td>CLI has <code>--json</code> output and meaningful exit codes</td><td>Scriptable and agent-friendly</td></tr>
+      <tr><td>A7</td><td>numpy, gymnasium, FastAPI, uvicorn; all MIT or BSD and fully offline</td><td>No network needed to run or train</td></tr>
+      <tr><td>A8</td><td>Success: engine passes known-position tests (capture, ko, superko, scoring); 1000 random games without a crash; random playouts at 2,000 or more moves per second on 9×9; tournament reproducible from a seed</td><td>Each can be checked by a test</td></tr>
+      <tr><td>A9</td><td>Local machine only; remote or online tournaments are out of scope</td><td>Friends can send you a bot file</td></tr>
+      <tr><td>A10</td><td>Agent interface carries an <code>API_VERSION</code></td><td>Lets the contract change without silently breaking friends' bots</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="sub">Deferred: online bot submission, non-Python bots beyond a GTP adapter, 19×19 speed work, self-play training infrastructure.</p>
+</section>
+
+<section>
+  <div class="kicker">Build order</div>
+  <h2>Eight vertical slices</h2>
+  <p>Each ends with something you can run and look at. Slice 1 goes first because correct rules (ko, capture, scoring) are what everything else depends on and what is hardest to fix later.</p>
+  <ol class="slices">
+    <li class="slice risk"><span class="tag">Riskiest first</span><b>Rules engine and a random game in the terminal</b><span>Captures, superko, scoring, SGF out. Demo: two random bots play a 9×9 game and print the board and final score.</span></li>
+    <li class="slice"><b>Agent interface and match runner</b><span>Two in-process bots play a game from the CLI with <code>--json</code> and a saved SGF.</span></li>
+    <li class="slice"><b>Web board: watch and replay</b><span>Open a browser and watch a bot match live or scrub through a saved SGF.</span></li>
+    <li class="slice"><b>Human vs bot in the browser</b><span>Click to place stones against any registered Agent, with legal-move feedback and pass/resign.</span></li>
+    <li class="slice"><b>Gymnasium environment</b><span>Run a random policy against a bot opponent in a standard training loop; observation planes and action mask documented.</span></li>
+    <li class="slice"><b>Subprocess isolation and timeouts</b><span>A bot that hangs, crashes or plays illegally loses cleanly and the match continues.</span></li>
+    <li class="slice"><b>Tournament runner and ratings</b><span>Round robin across a folder of bots, Elo table, win matrix, all games as SGF, reproducible from a seed.</span></li>
+    <li class="slice"><b>Baseline bots and checkpoint template</b><span>MCTS and minimax baselines, plus a template that loads your trained model as an Agent so you can play it as a human.</span></li>
+  </ol>
+</section>
+
+<section>
+  <div class="kicker">What could still go wrong</div>
+  <h2>Risks I see now</h2>
+  <ul class="risks">
+    <li><b>Python speed.</b> MCTS on 9×9 in pure Python is slow. Mitigation: numpy board with incremental group tracking; the engine sits behind an interface so it can be replaced.</li>
+    <li><b>Rules disagreement.</b> Your friends may expect Japanese rules or no superko. A1 is one swappable module, but the rule set should be fixed before the first tournament so scores are comparable.</li>
+    <li><b>Subprocess startup cost.</b> One process per bot per game adds overhead; the runner keeps a bot process alive across moves in a game, and optionally across games.</li>
+    <li><b>RL result is not guaranteed.</b> Whether a trained agent beats MCTS is outside this plan's control; it only guarantees the environment is correct and fast enough.</li>
+  </ul>
+</section>
+
+<section class="reply">
+  <div class="kicker">Reply</div>
+  <h2>Copy your answers into the chat</h2>
+  <pre id="out" aria-live="polite"></pre>
+  <label for="notes" class="sub">Anything else (board size, rules, time limit, scope)?</label>
+  <textarea id="notes" placeholder="Optional notes"></textarea>
+  <button type="button" id="copy">Copy reply</button>
+  <span id="copied" class="sub" role="status"></span>
+</section>
+
+</main>
+
+<script>
+(function(){
+  var out=document.getElementById('out'), notes=document.getElementById('notes');
+  function build(){
+    var lines=[];
+    for(var i=1;i<=6;i++){
+      var sel=document.querySelector('input[name="f'+i+'"]:checked');
+      var rec=document.querySelector('input[name="f'+i+'"]').value===(sel&&sel.value);
+      lines.push('F'+i+': '+(sel?(rec?'your call ('+sel.value+')':sel.value):'your call'));
+    }
+    if(notes.value.trim()) lines.push('Notes: '+notes.value.trim());
+    out.textContent=lines.join('\n');
+  }
+  document.addEventListener('change',build);
+  notes.addEventListener('input',build);
+  document.getElementById('copy').addEventListener('click',function(){
+    var s=document.getElementById('copied');
+    try{ navigator.clipboard.writeText(out.textContent).then(function(){s.textContent='Copied.'},function(){s.textContent='Select the text above and copy it.'}); }
+    catch(e){ s.textContent='Select the text above and copy it.'; }
+  });
+  build();
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
