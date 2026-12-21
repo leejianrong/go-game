@@ -9,9 +9,13 @@ A Go (the board game) project built around one rules engine:
 
 ## Status
 
-Planning is done, implementation has not started. The plan, with six open decisions, is in
-[`docs/plan.html`](docs/plan.html) and the decision register in [`docs/QUESTIONS.md`](docs/QUESTIONS.md).
-The scaffold assumes the recommended choices (Python core), which may change.
+Planning is done, implementation starts at slice V1 (the rules engine).
+
+- [`docs/PLAN.md`](docs/PLAN.md): problem, scope, requirements, shape
+- [`docs/SLICES.md`](docs/SLICES.md): eight build slices with test plans
+- [`docs/adr/`](docs/adr): seven architecture decisions
+- [`docs/QUESTIONS.md`](docs/QUESTIONS.md): decision register
+- [`docs/plan.html`](docs/plan.html): the original decision page (superseded by the above)
 
 ## Development
 

@@ -1,35 +1,50 @@
-# Decision register
+# Questions
 
-Status: FORK (asked user) | ASSUMED (default, revisit if wrong) | DEFERRED
+Statuses: `DECIDED` (user answered) · `ASSUMED` (default taken, correct it if wrong) · `FORK` (waiting on the user) · `DEFERRED` (not needed this milestone).
 
-## Forks (round 1, pending)
-| ID | Question | Recommendation | Status |
-|---|---|---|---|
-| F1 | Implementation language | Python core | FORK |
-| F2 | How bots plug in (in-process class vs subprocess/GTP) and isolation | Python `Agent` interface, run in subprocess with per-move timeout; GTP adapter later | FORK |
-| F3 | RL env API shape | Gymnasium single-agent env with injectable opponent; engine has no gym dependency | FORK |
-| F4 | Visualization / human play surface | Local web UI (FastAPI + browser canvas) | FORK |
-| F5 | Milestone scope: do we ship a trained RL reference agent? | No; ship env + random + MCTS baselines, user trains | FORK |
-| F6 | Tournament format and rating | Round robin, both colours, Elo/Bradley-Terry, SGF per game | FORK |
+## Open forks
 
-## Assumed
-| ID | Category | Default | Why / cost if wrong |
-|---|---|---|---|
-| A1 | Rules | Chinese area scoring, positional superko, komi 7.5, suicide illegal, game ends on two passes or move cap | No draws, simple RL reward. Rules live in one module; swappable |
-| A2 | Board size | 9x9 default, configurable 5..19 | 9x9 is tractable for RL and minimax |
-| A3 | Identity | Move = (row, col) or PASS; game = SGF-serialisable move list; bots have a name+version id | Stable across export/replay |
-| A4 | Storage | Games as SGF files in `runs/`, tournament results as JSON/CSV; human-diffable | No DB needed |
-| A5 | Concurrency | Single writer: engine is the only mutator; illegal move = forfeit in tournaments, exception in env | No shared state |
-| A6 | Interfaces | One engine, three surfaces (Gym env, CLI, web UI) sharing one `Game.play()` write path; CLI has `--json` and exit codes | One write path |
-| A7 | Failure | Bot timeout/crash/illegal move = loss, logged in game record | Tournaments must finish |
-| A8 | Deps | numpy, gymnasium (MIT), FastAPI+uvicorn (MIT/BSD); all offline | No network needed |
-| A9 | Runtime | Local machine, `uv`/venv, Python 3.10+ (3.10.12 present) | |
-| A10 | Success | Engine passes known-position tests (captures, ko, superko, scoring); 1000 random games without crash; 9x9 random playout >= 2k moves/s; tournament reproducible with seed | Checkable |
-| A11 | Security | Friends' bots are trusted-ish; subprocess + timeout is containment for hangs, not a sandbox. No secrets | Revisit if public submissions |
-| A12 | Versioning | Agent interface has `API_VERSION`; SGF is the stable game format | |
+None. Round 1 closed: the owner accepted every recommendation.
 
-## Deferred
-- Remote/online tournament, bot upload service
-- Non-Python bots beyond GTP adapter
-- 19x19 performance tuning (numba/Rust)
-- Self-play training infrastructure
+## Register
+
+| ID | Question | Status | Answer or default | Landed |
+|----|----------|--------|-------------------|--------|
+| F1 | Implementation language | DECIDED | Python core | ADR-0001 |
+| F2 | How bots plug in and are isolated | DECIDED | Python Agent, subprocess in tournaments, GTP later | ADR-0002 |
+| F3 | RL env shape | DECIDED | Gymnasium, opponent injected | ADR-0003 |
+| F4 | Visualization and human play | DECIDED | Local web UI | ADR-0004 |
+| F5 | Ship a trained RL agent? | DECIDED | No; env, baselines, template | ADR-0005 |
+| F6 | Tournament format and rating | DECIDED | Round robin, both colours, Bradley-Terry/Elo, 5s per move | ADR-0006 |
+| A1 | Rules | ASSUMED | Chinese area, positional superko, komi 7.5, suicide illegal, move cap | ADR-0007 |
+| A2 | Board size | ASSUMED | 9x9 default, 5..19 | PLAN §Scope |
+| A3 | Identity | ASSUMED | Move = int row*N+col, PASS = N*N; SGF games; bot name+version | PLAN §Implementation |
+| A4 | Storage | ASSUMED | SGF + JSON/CSV in `runs/` | PLAN §Affordances |
+| A5 | Concurrency/conflict | ASSUMED | Single write path via `GameState.play`; illegal = loss (env: raise) | PLAN §Implementation |
+| A6 | Interfaces | ASSUMED | CLI `--json` and exit codes; one write path | SLICES V2 |
+| A7 | Dependencies | ASSUMED | numpy, gymnasium, FastAPI, uvicorn; MIT/BSD, offline | PLAN §Assumed |
+| A8 | Success numbers | ASSUMED | 1000 random games clean; >=2000 moves/s; seeded tournament reproducible | SLICES V1, V7 |
+| A9 | Runtime | ASSUMED | Local machine, Python 3.10+ | PLAN §Assumed |
+| A10 | Security | ASSUMED | Bots trusted; localhost only; nothing sensitive stored | PLAN §Implementation |
+| A11 | Versioning | ASSUMED | `API_VERSION`, `schema_version` | PLAN §Implementation |
+| D1 | Online bot submission | DEFERRED | After local tournament works | n/a |
+| D2 | Non-Python bots (GTP) | DEFERRED | Interface leaves room | n/a |
+| D3 | 19x19 performance / native engine | DEFERRED | Revisit after V1 benchmark and V8 | n/a |
+| D4 | PettingZoo wrapper | DEFERRED | Engine is gym-free | n/a |
+
+## Coverage
+
+| Category | Covered by |
+|----------|-----------|
+| Primary user and actors | PLAN §Users |
+| Scope boundary | PLAN §Scope |
+| Data model and identity | A3 |
+| State and storage | A4 |
+| Concurrency and conflict | A5 |
+| Interfaces and contracts | F2, F3, F4, A6 |
+| Failure behaviour | A5, ADR-0002 |
+| External dependencies | A7, F5 |
+| Runtime and deployment | A9 |
+| Measurable success | A8 |
+| Security and secrets | A10 |
+| Versioning and migration | A11 |
