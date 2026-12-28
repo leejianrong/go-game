@@ -61,3 +61,32 @@ def test_other_hosts_and_origins_are_refused(client):
     url = "/ws/watch?black=random_bot&white=random_bot"
     with pytest.raises(WebSocketDisconnect):
         client.websocket_connect(url, headers={"origin": "http://evil.example"}).__enter__()
+
+
+def until(ws, kind):
+    while (message := ws.receive_json())["type"] != kind:
+        pass
+    return message
+
+
+def test_a_human_move_is_answered_and_an_illegal_one_refused(client):
+    with client.websocket_connect("/ws/play?bot=random_bot&size=5") as ws:
+        until(ws, "start")
+        ws.send_json({"move": 12})
+        assert until(ws, "move")["frame"]["board"][12] == "X"
+        until(ws, "move")  # the bot replies
+        ws.send_json({"move": 12})
+        assert "occupied" in until(ws, "illegal")["message"]
+        ws.send_json({"resign": True})
+        result = until(ws, "result")
+    assert (result["winner"], result["reason"]) == ("white", "resign")
+
+
+def test_only_one_human_seat(client):
+    url = "/ws/play?bot=random_bot&size=5"
+    with client.websocket_connect(url) as first:
+        until(first, "start")
+        with client.websocket_connect(url) as second:
+            assert "already being played" in second.receive_json()["message"]
+    with client.websocket_connect(url) as again:
+        assert again.receive_json()["type"] == "start"
