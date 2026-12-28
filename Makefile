@@ -33,4 +33,5 @@ audit:  ## Scan dependencies for known vulnerabilities
 	uv run pip-audit
 
 clean:  ## Remove caches
-	rm -rf .pytest_cache .ruff_cache **/__pycache__
+	rm -rf .pytest_cache .ruff_cache
+	find src tests scripts -name __pycache__ -type d -exec rm -rf {} +

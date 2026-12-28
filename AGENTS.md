@@ -6,7 +6,7 @@ Trust the code over the docs where they disagree, and fix the docs in the same P
 
 ## Rules that matter most
 
-- Never push to `main`; it only accepts PRs (ruleset `protect-main`). The ruleset does not require green CI, so you check it: wait for all checks to pass before merging.
+- Never push to `main`; it only accepts PRs (ruleset `protect-main`). The ruleset requires every CI job to pass; if you rename or add a job in `ci.yml`, update its required checks too.
 - One branch per slice or task, off fresh `main`. Run `make check` before pushing; the pre-push hook runs it (`make hooks` installs the hook once per clone).
 - Only `GameState.play` advances a game. Never add a second write path (match runner, env and web UI all go through it).
 - Tests are deterministic: seed every RNG, no wall-clock dependence. A bug fix starts with a failing test.

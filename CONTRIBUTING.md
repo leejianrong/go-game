@@ -11,6 +11,8 @@ make hooks      # pre-push gate: gitleaks and make check (once per clone)
 make            # list all targets
 ```
 
+Install [gitleaks](https://github.com/gitleaks/gitleaks) too, or the hook skips the secret scan.
+
 ## Before you push
 
 ```bash
@@ -26,8 +28,8 @@ Bypass the hook once with `git push --no-verify` for a docs-only change. CI is s
    as vertical slices in [docs/SLICES.md](docs/SLICES.md); the end-to-end lines in each slice are
    its acceptance criteria.
 2. Branch from fresh `main`, one branch per slice or task. Merging a PR deletes its remote branch.
-3. Open a PR. `main` only accepts PRs and CI should be green before you merge.
-4. Update the README and `CLAUDE.md` in the same PR if you change a command or the public interface.
+3. Open a PR. `main` only accepts PRs, and only once every CI job passes.
+4. Update the README and `CONTRIBUTING.md` in the same PR if you change a command or the public interface.
 
 ## Tests
 
@@ -43,7 +45,7 @@ supersedes it instead of editing an accepted one.
 
 ## Dependencies
 
-Add them with `uv add` (runtime) or `uv add --optional dev` and commit `uv.lock`. Never commit
+Add them with `uv add` (runtime) or `uv add --optional dev <package>` (dev) and commit `uv.lock`. Never commit
 `.env` files, model checkpoints or `runs/`.
 
 ## License
