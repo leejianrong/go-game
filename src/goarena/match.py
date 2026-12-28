@@ -1,6 +1,5 @@
 """Play one game between two agents."""
 
-import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,6 +7,7 @@ from pathlib import Path
 
 from goarena.agents import Agent, Resign
 from goarena.engine import BLACK, WHITE, GameState, IllegalMove, Rules
+from goarena.protocol import seed_bot
 from goarena.sgf import write_sgf
 
 COLORS = {BLACK: "black", WHITE: "white"}
@@ -82,8 +82,6 @@ def play_match(
     on_move: Callable[[GameState], None] | None = None,
 ) -> Result:
     """Run a game through GameState.play. A bot that misbehaves loses; this never raises for it."""
-    if seed is not None:
-        random.seed(seed)
     state = GameState(size=size, rules=Rules(komi=komi))
     agents = {BLACK: black, WHITE: white}
     moves: list[int] = []
@@ -116,6 +114,12 @@ def play_match(
 
     for color, agent in agents.items():
         try:
+            if seed is not None:
+                # One seed per colour, so a bot draws the same numbers in its own process.
+                bot_seed = seed * 2 + color
+                seed_bot(bot_seed)
+                if hasattr(agent, "set_seed"):
+                    agent.set_seed(bot_seed)
             agent.reset(size, color, komi)
         except Exception as error:  # noqa: BLE001 - any bot error loses the game
             return forfeit(color, error)
