@@ -1,10 +1,14 @@
 """Terminal commands for goarena."""
 
 import argparse
+import json
+import random
 import sys
 from pathlib import Path
 
+from goarena.agents import BotLoadError, load_agent
 from goarena.engine import BLACK, GameState
+from goarena.match import play_match
 from goarena.sgf import SgfError, read_sgf
 
 
@@ -19,13 +23,7 @@ def render_ascii(state: GameState) -> str:
     return "\n".join(rows)
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="goarena", description="Go game tools")
-    commands = parser.add_subparsers(dest="command", required=True)
-    show = commands.add_parser("show", help="Replay an SGF and show its final board")
-    show.add_argument("file", type=Path, help="SGF file")
-    args = parser.parse_args(argv)
-
+def _show(args: argparse.Namespace) -> int:
     try:
         data = args.file.read_bytes()
         try:
@@ -49,6 +47,74 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("Black wins" if score.winner == BLACK else "White wins")
     return 0
+
+
+def _new_sgf_path(out: Path, stem: str) -> Path:
+    out.mkdir(parents=True, exist_ok=True)
+    number = 1
+    while (path := out / f"{stem}-{number}.sgf").exists():
+        number += 1
+    return path
+
+
+def _play(args: argparse.Namespace) -> int:
+    try:
+        black, white = load_agent(args.black), load_agent(args.white)
+    except BotLoadError as error:
+        print(f"goarena: {error}", file=sys.stderr)
+        return 2
+    seed = random.randrange(2**32) if args.seed is None else args.seed
+    result = play_match(
+        black,
+        white,
+        size=args.size,
+        komi=args.komi,
+        time_limit=args.time_limit,
+        seed=seed,
+    )
+    path = _new_sgf_path(args.out, f"{args.black.stem}-vs-{args.white.stem}")
+    path.write_text(result.sgf(), encoding="utf-8")
+    if args.json:
+        print(json.dumps(result.as_dict() | {"seed": seed, "sgf": str(path)}))
+        return 0
+    print(render_ascii(read_sgf(result.sgf()).replay()))
+    score = ""
+    if result.black_score is not None:
+        score = f" Black {result.black_score:g}, White {result.white_score:g}."
+    print(f"{len(result.moves)} moves.{score} {result.winner.title()} wins ({result.reason})")
+    if result.detail:
+        print(result.detail)
+    print(f"Saved {path} (seed {seed})")
+    return 0
+
+
+def _size(value: str) -> int:
+    if not value.isdigit() or not 5 <= int(value) <= 19:
+        raise argparse.ArgumentTypeError("board size must be between 5 and 19")
+    return int(value)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="goarena", description="Go game tools")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    show = commands.add_parser("show", help="Replay an SGF and show its final board")
+    show.add_argument("file", type=Path, help="SGF file")
+    show.set_defaults(run=_show)
+
+    play = commands.add_parser("play", help="Play one game between two bot files")
+    play.add_argument("black", type=Path, help="bot file playing black")
+    play.add_argument("white", type=Path, help="bot file playing white")
+    play.add_argument("--size", type=_size, default=9)
+    play.add_argument("--komi", type=float, default=7.5)
+    play.add_argument("--time-limit", type=float, default=5.0, help="seconds per move")
+    play.add_argument("--seed", type=int, help="random seed (default: a new one, printed)")
+    play.add_argument("--out", type=Path, default=Path("runs"), help="folder for the SGF")
+    play.add_argument("--json", action="store_true", help="print the result as JSON")
+    play.set_defaults(run=_play)
+
+    args = parser.parse_args(argv)
+    return args.run(args)
 
 
 if __name__ == "__main__":

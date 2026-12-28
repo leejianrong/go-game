@@ -5,8 +5,8 @@
 A Go (the board game) arena for bots you write. One rules engine to watch games, train RL agents,
 play a bot you trained, and rank everyone's algorithms in a tournament.
 
-> **Status: pre-alpha.** The rules engine, SGF files and a random bot work. The bot interface,
-> web board, Gymnasium environment and tournament runner are planned. See the
+> **Status: pre-alpha.** The rules engine, SGF files, the bot interface and the match runner work.
+> The web board, Gymnasium environment and tournament runner are planned. See the
 > [board](https://github.com/users/leejianrong/projects/2) and [slices](docs/SLICES.md).
 
 ```mermaid
@@ -17,6 +17,7 @@ flowchart LR
     G[Gymnasium env] --> E
     W[Web board<br/>watch, replay, play] --> E
     T[Tournament runner<br/>round robin, Elo] --> M
+    class M built
     classDef built fill:#dcefe9,stroke:#0e6b58
 ```
 
@@ -29,32 +30,59 @@ Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/leejianrong/go-game && cd go-game
 make install
-uv run python -m goarena.demo --seed 1 --out game.sgf
+uv run goarena play bots/random_bot.py bots/random_bot.py --seed 1
 ```
 
-Two random bots play a 9x9 game (`X` black, `O` white):
+Two random bots play a 9x9 game and save it as SGF (`X` black, `O` white):
 
 ```
   A B C D E F G H J
-9 . X X X O O O O .
-8 X X X O O O . O O
-7 X X X O O O O O O
-6 . X O O O . O O O
-5 X X X X O O O O O
-4 X O O X O . O O O
-3 X X O O O O . O .
-2 . X X X X O O O O
-1 X X X X X O O O .
-96 moves. Black 30, White 58.5. White wins
-Saved game.sgf
+9 O O O . O O X . X
+8 O . O O . O X X X
+7 O O O O O O X X X
+6 O O O X X X . X .
+5 O O O X X . X . X
+4 . O X . X X X X X
+3 O X X X X X . X .
+2 X X X X X . X X X
+1 X X X . X X X X .
+118 moves. Black 54, White 34.5. Black wins (score)
+Saved runs/random_bot-vs-random_bot-1.sgf (seed 1)
 ```
 
 Replay any saved game, and check engine speed:
 
 ```bash
-uv run goarena show game.sgf    # final board, area score and recorded result
+uv run goarena show runs/random_bot-vs-random_bot-1.sgf    # final board, area score and recorded result
 make bench                      # random playouts on 9x9, over 10k moves/s on the dev machine
 ```
+
+## Write a bot
+
+A bot is one Python file with a `make_agent()` function:
+
+```python
+import random
+
+from goarena.agents import Agent
+
+
+class MyBot(Agent):
+    name = "my-bot"
+
+    def select_move(self, state, time_limit=None):
+        return random.choice(state.legal_moves())  # row*size+col, or state.pass_move
+
+
+def make_agent():
+    return MyBot()
+```
+
+```bash
+uv run goarena play my_bot.py bots/random_bot.py --json
+```
+
+An illegal move, an exception or a move slower than `--time-limit` (default 5s) loses the game.
 
 ## How it plays
 

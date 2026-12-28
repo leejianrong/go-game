@@ -177,21 +177,39 @@ def read_sgf(text: str) -> SgfGame:
     return SgfGame(size, komi, tuple(moves), result)
 
 
-def write_sgf(moves: Iterable[int], *, size: int = 9, komi: float = 7.5) -> str:
-    """Write a linear FF[4] record from an alternating sequence starting with Black."""
+def _text(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("]", "\\]")
+
+
+def write_sgf(
+    moves: Iterable[int],
+    *,
+    size: int = 9,
+    komi: float = 7.5,
+    black: str | None = None,
+    white: str | None = None,
+    result: str | None = None,
+    comment: str | None = None,
+) -> str:
+    """Write a linear FF[4] record from an alternating sequence starting with Black.
+
+    Without a result, a finished game records its area score.
+    """
     if not isfinite(komi):
         raise SgfError("Komi must be finite")
     game = SgfGame(size, komi, tuple(moves))
     final = game.replay()
     root = f"(;FF[4]GM[1]CA[UTF-8]SZ[{size}]KM[{Decimal(str(komi)):f}]RU[Chinese]"
-    if final.is_over:
+    if result is None and final.is_over:
         score = final.score()
         margin = score.black - score.white
         result = "0"
         if margin:
             winner = "B" if margin > 0 else "W"
             result = f"{winner}+{Decimal(str(abs(margin))):f}"
-        root += f"RE[{result}]"
+    for name, value in (("PB", black), ("PW", white), ("RE", result), ("C", comment)):
+        if value is not None:
+            root += f"{name}[{_text(value)}]"
     nodes = (
         f";{'W' if number % 2 else 'B'}[{move_to_sgf(move, size)}]"
         for number, move in enumerate(game.moves)
