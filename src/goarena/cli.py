@@ -141,7 +141,11 @@ def _tournament(args: argparse.Namespace) -> int:
 def _serve(args: argparse.Namespace) -> int:
     from goarena.web.server import serve
 
-    serve(bots=args.bots, runs=args.runs, port=args.port)
+    try:
+        serve(bots=args.bots, runs=args.runs, port=args.port)
+    except OSError as error:
+        print(f"goarena: cannot serve on port {args.port}: {error.strerror}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -190,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     tour.set_defaults(run=_tournament)
 
     serve = commands.add_parser("serve", help="Open the web board on 127.0.0.1")
-    serve.add_argument("--port", type=int, default=8000, help="0 picks a free port")
+    serve.add_argument("--port", type=int, help="default: 8000, or a free port if that is taken")
     serve.add_argument("--bots", type=Path, default=Path("bots"), help="folder of bot files")
     serve.add_argument("--runs", type=Path, default=Path("runs"), help="folder of saved games")
     serve.set_defaults(run=_serve)

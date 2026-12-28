@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -5,12 +6,16 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-BOTS = Path(__file__).parents[2] / "bots"
+ROOT = Path(__file__).parents[2]
 
 
 @pytest.fixture
 def server(tmp_path):
-    """A real goarena server on a free port."""
+    """A real goarena server on a free port, offering the random bot and the template."""
+    bots = tmp_path / "server-bots"
+    bots.mkdir()
+    shutil.copy(ROOT / "bots" / "random_bot.py", bots)
+    shutil.copy(ROOT / "templates" / "checkpoint_agent.py", bots)
     process = subprocess.Popen(
         [
             sys.executable,
@@ -20,7 +25,7 @@ def server(tmp_path):
             "--port",
             "0",
             "--bots",
-            str(BOTS),
+            str(bots),
             "--runs",
             str(tmp_path),
         ],

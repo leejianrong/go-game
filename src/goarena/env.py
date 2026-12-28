@@ -90,13 +90,6 @@ class GoEnv(gym.Env):
     def render(self):
         return render_ascii(self.state) if self.render_mode == "ansi" else None
 
-    def action_mask(self) -> np.ndarray:
-        mask = np.zeros(self.action_space.n, dtype=np.bool_)
-        mask[self.state.legal_moves()] = True
-        # A finished game has no legal moves; keep pass so samplers never see an empty mask.
-        mask[self.state.pass_move] = True
-        return mask
-
     def _opponent_move(self) -> None:
         self.state = self.state.play(self.opponent.select_move(self.state))
 
@@ -105,15 +98,29 @@ class GoEnv(gym.Env):
         return self._observe(), reward, True, False, {}
 
     def _observe(self) -> dict:
-        board = self.state.board
-        planes = np.zeros((4, self.board_size, self.board_size), dtype=np.float32)
-        planes[0] = board == self.color
-        planes[1] = board == BLACK + WHITE - self.color
-        last = self.state.last_move
-        if last is not None and last != self.state.pass_move:
-            planes[2].flat[last] = 1
-        planes[3] = self.color == BLACK
-        return {"board": planes, "action_mask": self.action_mask()}
+        return observe(self.state, self.color)
+
+
+def action_mask(state: GameState) -> np.ndarray:
+    """Which of the size*size+1 actions are legal."""
+    mask = np.zeros(state.pass_move + 1, dtype=np.bool_)
+    mask[state.legal_moves()] = True
+    # A finished game has no legal moves; keep pass so samplers never see an empty mask.
+    mask[state.pass_move] = True
+    return mask
+
+
+def observe(state: GameState, color: int) -> dict:
+    """The observation of GoEnv for the player of the given color."""
+    board = state.board
+    planes = np.zeros((4, state.size, state.size), dtype=np.float32)
+    planes[0] = board == color
+    planes[1] = board == BLACK + WHITE - color
+    last = state.last_move
+    if last is not None and last != state.pass_move:
+        planes[2].flat[last] = 1
+    planes[3] = color == BLACK
+    return {"board": planes, "action_mask": action_mask(state)}
 
 
 gym.register(id="goarena/Go-v0", entry_point=GoEnv)

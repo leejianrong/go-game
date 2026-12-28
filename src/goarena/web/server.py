@@ -23,6 +23,7 @@ from goarena.web.human import HumanAgent
 STATIC = Path(__file__).parent / "static"
 HOSTS = ["127.0.0.1", "localhost", "testserver"]
 MAX_SGF_BYTES = 1_000_000
+DEFAULT_PORT = 8000
 
 
 class _Closed(Exception):
@@ -250,12 +251,28 @@ def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
     return app
 
 
-def serve(bots: Path, runs: Path, port: int = 8000) -> None:
+def _bind(port: int | None) -> socket.socket:
+    """A localhost socket on port, or with no port named: 8000 if free, else any free one."""
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listener.bind(("127.0.0.1", port))
+    try:
+        listener.bind(("127.0.0.1", DEFAULT_PORT if port is None else port))
+    except OSError:
+        if port is not None:
+            listener.close()
+            raise
+        listener.bind(("127.0.0.1", 0))
+    return listener
+
+
+def serve(bots: Path, runs: Path, port: int | None = None) -> None:
+    listener = _bind(port)
     # Listen before printing the URL, so it is connectable as soon as a caller reads it.
     listener.listen()
     print(f"goarena: http://127.0.0.1:{listener.getsockname()[1]}", flush=True)
-    server = uvicorn.Server(uvicorn.Config(create_app(bots, runs), log_level="warning"))
-    server.run(sockets=[listener])
+    config = uvicorn.Config(
+        create_app(bots, runs), log_level="warning", timeout_graceful_shutdown=2
+    )
+    # uvicorn shuts down on Ctrl+C, then raises the signal again; that is a normal exit here.
+    with contextlib.suppress(KeyboardInterrupt):
+        uvicorn.Server(config).run(sockets=[listener])

@@ -74,6 +74,87 @@ def _chain_without_liberties(
     return chain
 
 
+def _place(
+    board: bytearray, move: int, color: int, neighbors: tuple[tuple[int, ...], ...]
+) -> list[int] | None:
+    """Put a stone on an empty point and remove what it captures. None, unchanged, if suicide."""
+    opponent = BLACK + WHITE - color
+    board[move] = color
+    captured: list[int] = []
+    for adjacent in neighbors[move]:
+        if board[adjacent] == opponent:
+            chain = _chain_without_liberties(board, adjacent, neighbors)
+            if chain is not None:
+                for stone in chain:
+                    board[stone] = EMPTY
+                captured.extend(chain)
+    if not captured and _chain_without_liberties(board, move, neighbors) is not None:
+        board[move] = EMPTY
+        return None
+    return captured
+
+
+def _area(position: bytes, neighbors: tuple[tuple[int, ...], ...]) -> tuple[int, int]:
+    """Stones plus exclusively surrounded empty points, for black and white."""
+    points = [0, position.count(BLACK), position.count(WHITE)]
+    visited = set()
+    for start, stone in enumerate(position):
+        if stone != EMPTY or start in visited:
+            continue
+        visited.add(start)
+        pending = [start]
+        borders = set()
+        area = 0
+        while pending:
+            area += 1
+            for adjacent in neighbors[pending.pop()]:
+                color = position[adjacent]
+                if color != EMPTY:
+                    borders.add(color)
+                elif adjacent not in visited:
+                    visited.add(adjacent)
+                    pending.append(adjacent)
+        if len(borders) == 1:
+            points[borders.pop()] += area
+    return points[BLACK], points[WHITE]
+
+
+def playout(
+    board: bytearray, to_move: int, size: int, random: Random, passes: int = 0
+) -> tuple[list[tuple[int, int]], tuple[int, int]]:
+    """Play random moves on board until both pass, for Monte Carlo search.
+
+    Never fills an own eye. Superko is not checked (a move cap ends cycles), so this estimates
+    positions and never advances a game. Returns the (color, point) moves and the area.
+    """
+    neighbors, _ = _board_tables(size)
+    empty = [point for point, stone in enumerate(board) if stone == EMPTY]
+    played: list[tuple[int, int]] = []
+    color = to_move
+    draw = random.random
+    while passes < 2 and len(played) < 3 * size * size:
+        # Try empty points in random order, moving rejects past the end of the candidates.
+        left = len(empty)
+        while left:
+            index = int(draw() * left)
+            point = empty[index]
+            if any(board[adjacent] != color for adjacent in neighbors[point]):
+                captured = _place(board, point, color, neighbors)
+                if captured is not None:
+                    empty[index] = empty[-1]
+                    empty.pop()
+                    empty.extend(captured)
+                    played.append((color, point))
+                    passes = 0
+                    break
+            left -= 1
+            empty[index], empty[left] = empty[left], point
+        else:
+            passes += 1
+        color = BLACK + WHITE - color
+    return played, _area(board, neighbors)
+
+
 @dataclass(frozen=True)
 class GameState:
     """A position on a 5–19 board. Points are row-major, with pass at size squared."""
@@ -118,19 +199,12 @@ class GameState:
         color = self.to_move
         opponent = BLACK + WHITE - color
         board = bytearray(self._position)
-        board[move] = color
-        position_hash = self.position_hash ^ stones[move][color - 1]
-        for adjacent in neighbors[move]:
-            if board[adjacent] != opponent:
-                continue
-            captured = _chain_without_liberties(board, adjacent, neighbors)
-            if captured is not None:
-                for stone in captured:
-                    board[stone] = EMPTY
-                    position_hash ^= stones[stone][opponent - 1]
-
-        if _chain_without_liberties(board, move, neighbors) is not None:
+        captured = _place(board, move, color, neighbors)
+        if captured is None:
             raise IllegalMove("Suicide is illegal")
+        position_hash = self.position_hash ^ stones[move][color - 1]
+        for stone in captured:
+            position_hash ^= stones[stone][opponent - 1]
 
         position = (position_hash, bytes(board))
         if position in self._history:
@@ -182,25 +256,5 @@ class GameState:
 
     def score(self) -> Score:
         """Count stones and exclusively surrounded empty regions."""
-        neighbors, _ = _board_tables(self.size)
-        points = [0, self._position.count(BLACK), self._position.count(WHITE)]
-        visited = set()
-        for start, stone in enumerate(self._position):
-            if stone != EMPTY or start in visited:
-                continue
-            visited.add(start)
-            pending = [start]
-            borders = set()
-            area = 0
-            while pending:
-                area += 1
-                for adjacent in neighbors[pending.pop()]:
-                    color = self._position[adjacent]
-                    if color != EMPTY:
-                        borders.add(color)
-                    elif adjacent not in visited:
-                        visited.add(adjacent)
-                        pending.append(adjacent)
-            if len(borders) == 1:
-                points[borders.pop()] += area
-        return Score(points[BLACK], points[WHITE] + self.rules.komi)
+        black, white = _area(self._position, _board_tables(self.size)[0])
+        return Score(black, white + self.rules.komi)
