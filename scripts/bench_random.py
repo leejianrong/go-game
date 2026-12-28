@@ -5,7 +5,7 @@ import sys
 import time
 
 from goarena.agents import RandomAgent
-from goarena.demo import play_game
+from goarena.match import play_match
 
 
 def main() -> int:
@@ -17,7 +17,7 @@ def main() -> int:
     moves = 0
     start = time.perf_counter()
     for seed in range(args.games):
-        moves += len(play_game(RandomAgent(seed), RandomAgent(seed + 10_000))[1])
+        moves += len(play_match(RandomAgent(seed), RandomAgent(seed + 10_000)).moves)
     rate = moves / (time.perf_counter() - start)
     print(f"{args.games} games, {moves} moves, {rate:.0f} moves/s (floor {args.min:g})")
     return 0 if rate >= args.min else 1
