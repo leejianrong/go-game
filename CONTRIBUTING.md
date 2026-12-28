@@ -19,7 +19,8 @@ Install [gitleaks](https://github.com/gitleaks/gitleaks) too, or the hook skips 
 make check      # ruff lint and format check, plus unit tests
 ```
 
-Integration tests (`make test-integration`) and the speed benchmark (`make bench`) run in CI.
+Integration tests (`make test-integration`), browser tests (`make test-e2e`, after
+`uv run playwright install chromium`) and the speed benchmark (`make bench`) run in CI.
 Bypass the hook once with `git push --no-verify` for a docs-only change. CI is still the real gate.
 
 ## Workflow
@@ -35,7 +36,7 @@ Bypass the hook once with `git push --no-verify` for a docs-only change. CI is s
 
 - `tests/unit`: no files, processes or network. This is the fast layer.
 - `tests/integration`: subprocesses, files, long loops. Mark with `@pytest.mark.integration`.
-- `tests/e2e`: a real browser against a running server (arrives with the web UI).
+- `tests/e2e`: a real browser against a running server. Mark with `@pytest.mark.e2e`.
 - Every bug fix starts with a failing test. Seed every random generator, and never depend on timing.
 
 ## Decisions

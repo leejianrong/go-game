@@ -8,7 +8,7 @@ from pathlib import Path
 
 from goarena.agents import BotLoadError, load_agent
 from goarena.engine import BLACK, GameState
-from goarena.match import play_match
+from goarena.match import play_match, save_sgf
 from goarena.sgf import SgfError, read_sgf
 
 
@@ -49,14 +49,6 @@ def _show(args: argparse.Namespace) -> int:
     return 0
 
 
-def _new_sgf_path(out: Path, stem: str) -> Path:
-    out.mkdir(parents=True, exist_ok=True)
-    number = 1
-    while (path := out / f"{stem}-{number}.sgf").exists():
-        number += 1
-    return path
-
-
 def _play(args: argparse.Namespace) -> int:
     try:
         black, white = load_agent(args.black), load_agent(args.white)
@@ -72,8 +64,7 @@ def _play(args: argparse.Namespace) -> int:
         time_limit=args.time_limit,
         seed=seed,
     )
-    path = _new_sgf_path(args.out, f"{args.black.stem}-vs-{args.white.stem}")
-    path.write_text(result.sgf(), encoding="utf-8")
+    path = save_sgf(result, args.out, f"{args.black.stem}-vs-{args.white.stem}")
     if args.json:
         print(json.dumps(result.as_dict() | {"seed": seed, "sgf": str(path)}))
         return 0
@@ -85,6 +76,13 @@ def _play(args: argparse.Namespace) -> int:
     if result.detail:
         print(result.detail)
     print(f"Saved {path} (seed {seed})")
+    return 0
+
+
+def _serve(args: argparse.Namespace) -> int:
+    from goarena.web.server import serve
+
+    serve(bots=args.bots, runs=args.runs, port=args.port)
     return 0
 
 
@@ -112,6 +110,12 @@ def main(argv: list[str] | None = None) -> int:
     play.add_argument("--out", type=Path, default=Path("runs"), help="folder for the SGF")
     play.add_argument("--json", action="store_true", help="print the result as JSON")
     play.set_defaults(run=_play)
+
+    serve = commands.add_parser("serve", help="Open the web board on 127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000, help="0 picks a free port")
+    serve.add_argument("--bots", type=Path, default=Path("bots"), help="folder of bot files")
+    serve.add_argument("--runs", type=Path, default=Path("runs"), help="folder of saved games")
+    serve.set_defaults(run=_serve)
 
     args = parser.parse_args(argv)
     return args.run(args)

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>goarena</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%231d2529'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>goarena</h1>
+    <nav aria-label="Views">
+      <a href="#watch">Watch</a>
+      <a href="#replay">Replay</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="table" aria-label="Game">
+      <svg id="board" role="group" aria-label="Go board"></svg>
+      <div id="tape">
+        <svg id="chart" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Move" title="Line: stone balance (up is Black). Bars: captures.">
+      </div>
+      <div class="transport">
+        <button id="first" aria-label="First move">⏮</button>
+        <button id="back" aria-label="Previous move">◀</button>
+        <button id="play" class="wide">Play</button>
+        <button id="forward" aria-label="Next move">▶</button>
+        <button id="last" aria-label="Last move">⏭</button>
+        <output id="counter">Move 0</output>
+        <label class="speed">Speed
+          <select id="speed">
+            <option value="600">Slow</option>
+            <option value="250" selected>Normal</option>
+            <option value="60">Fast</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <aside>
+      <div class="players">
+        <div class="player" id="player-black">
+          <span class="stone black" aria-label="Black"></span>
+          <strong class="name">Black</strong>
+          <dl><div><dt>Captures</dt><dd class="captures">0</dd></div><div><dt>Area</dt><dd class="area">–</dd></div></dl>
+        </div>
+        <div class="player" id="player-white">
+          <span class="stone white" aria-label="White"></span>
+          <strong class="name">White</strong>
+          <dl><div><dt>Captures</dt><dd class="captures">0</dd></div><div><dt>Area</dt><dd class="area">–</dd></div></dl>
+        </div>
+      </div>
+      <p id="status" role="status"></p>
+
+      <form data-view="watch" id="watch-form">
+        <h2>New match</h2>
+        <label>Black <select name="black" class="bots"></select></label>
+        <label>White <select name="white" class="bots"></select></label>
+        <label>Board <select name="size"><option>5</option><option>7</option><option selected>9</option><option>13</option><option>19</option></select></label>
+        <button class="primary">Start match</button>
+      </form>
+
+      <div data-view="replay">
+        <h2>Saved games</h2>
+        <label class="file">Open SGF file <input type="file" id="file" accept=".sgf"></label>
+        <ul id="games"></ul>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

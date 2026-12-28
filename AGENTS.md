@@ -19,7 +19,7 @@ Use `uv`, not `pip`. `make` with no target lists everything.
 ```
 make install    # uv sync --frozen --extra dev
 make check      # ruff lint+format check, then tests/unit. The pre-push gate
-make test-integration, make bench   # CI runs these; not part of make check
+make test-integration, make test-e2e, make bench   # CI runs these; not part of make check
 ```
 
 Add dependencies with `uv add` and commit `uv.lock`. CI installs with `--frozen`.

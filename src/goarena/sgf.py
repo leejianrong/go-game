@@ -52,6 +52,8 @@ class SgfGame:
     komi: float
     moves: tuple[int, ...]
     result: str | None = None
+    black: str | None = None
+    white: str | None = None
 
     def replay(self) -> GameState:
         state = GameState(size=self.size, rules=Rules(komi=self.komi))
@@ -151,6 +153,7 @@ def read_sgf(text: str) -> SgfGame:
 
     komi = Rules().komi
     result = None
+    names = {"PB": None, "PW": None}
     moves = []
     for node in nodes:
         if _SETUP.intersection(node):
@@ -164,6 +167,9 @@ def read_sgf(text: str) -> SgfGame:
             komi = float(value)
         if "RE" in node:
             result = _single_value(node, "RE")
+        for name in names:
+            if name in node:
+                names[name] = _single_value(node, name)
         if "B" not in node and "W" not in node:
             continue
         color = "W" if len(moves) % 2 else "B"
@@ -174,7 +180,7 @@ def read_sgf(text: str) -> SgfGame:
         except ValueError as error:
             raise SgfError(f"Move {len(moves) + 1}: {error}") from error
 
-    return SgfGame(size, komi, tuple(moves), result)
+    return SgfGame(size, komi, tuple(moves), result, names["PB"], names["PW"])
 
 
 def _text(value: str) -> str:
