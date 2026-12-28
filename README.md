@@ -63,7 +63,7 @@ make bench                      # random playouts on 9x9, over 10k moves/s on th
 uv run goarena serve    # prints the URL, http://127.0.0.1:8000 if that port is free
 ```
 
-![A finished 9x9 game in the web board](docs/img/watch.png)
+![MCTS beating the random bot on a 7x7 board in the web board](docs/img/watch.png)
 
 Watch two bot files from `bots/` play, play one yourself (click a point, or arrow keys and
 Enter), then scrub through any saved game. Bot files
