@@ -7,6 +7,8 @@ const scrub = $("#scrub");
 let game = emptyGame(9);
 let socket = null;
 let timer = null;
+// Human play: the colour being played, whether a move is in flight, and the keyboard point.
+let human = null;
 
 function emptyGame(size) {
   return { size, frames: [], index: 0, black: "Black", white: "White", following: false, outcome: "" };
@@ -20,7 +22,19 @@ function status(text, error = false) {
 function render() {
   const frame = game.frames[game.index];
   const atEnd = game.index >= game.frames.length - 1;
-  drawBoard($("#board"), game.size, frame);
+  const myTurn = human && !game.outcome && atEnd && !human.sent && frame?.to_move === human.color;
+  const focused = $("#board").contains(document.activeElement);
+  drawBoard($("#board"), game.size, frame, myTurn && {
+    color: human.color,
+    cursor: human.cursor,
+    play: (point) => send({ move: point }),
+    moveCursor: (point) => (human.cursor = point),
+  });
+  if (focused) $(`#board [data-point="${human?.cursor}"]`)?.focus();
+  $("#turn-actions").hidden = !human || !!game.outcome;
+  // Playback pacing has no meaning in a live game of your own.
+  $("#play").hidden = $(".speed").hidden = !!human && !game.outcome;
+  $("#pass").disabled = $("#resign").disabled = !myTurn;
   drawTape($("#chart"), game.frames, game.index);
   scrub.max = Math.max(game.frames.length - 1, 0);
   scrub.value = game.index;
@@ -76,17 +90,29 @@ function outcome(winner, reason, size) {
   return `${color} (${name}) wins ${why}`;
 }
 
+function send(request) {
+  if (request.move !== undefined) status("");
+  human.sent = true;
+  socket.send(JSON.stringify(request));
+  render();
+}
+
 function stop() {
   socket?.close();
   socket = null;
+  human = null;
 }
 
-function watch(event) {
+function start(event, path) {
   event.preventDefault();
   stop();
   status("");
-  const query = new URLSearchParams(new FormData(event.target));
-  const ws = new WebSocket(`ws://${location.host}/ws/watch?${query}`);
+  const form = new FormData(event.target);
+  const size = Number(form.get("size"));
+  const player =
+    path === "play" ? { color: form.get("color"), sent: false, cursor: Math.floor((size * size) / 2) } : null;
+  human = player;
+  const ws = new WebSocket(`ws://${location.host}/ws/${path}?${new URLSearchParams(form)}`);
   socket = ws;
   ws.onmessage = ({ data }) => {
     if (ws !== socket) return;
@@ -97,10 +123,16 @@ function watch(event) {
       game.frames = [message.frame];
     } else if (message.type === "move") {
       game.frames.push(message.frame);
+      if (human) {
+        human.sent = false;
+        // Your move and the reply show at once; there is nothing to pace.
+        game.index = game.frames.length - 1;
+      }
     } else if (message.type === "result") {
       game.outcome = outcome(message.winner, message.reason, game);
       listGames();
     } else {
+      if (human) human.sent = false;
       status(message.message, true);
     }
     render();
@@ -155,10 +187,17 @@ function route() {
   for (const a of links) a.toggleAttribute("aria-current", false);
   links.find((a) => a.hash === `#${view}`).setAttribute("aria-current", "page");
   for (const panel of document.querySelectorAll("[data-view]")) panel.hidden = panel.dataset.view !== view;
+  if (human && view !== "play") {
+    stop();
+    render();
+  }
   if (view === "replay") listGames();
 }
 
-$("#watch-form").onsubmit = watch;
+$("#watch-form").onsubmit = (event) => start(event, "watch");
+$("#play-form").onsubmit = (event) => start(event, "play");
+$("#pass").onclick = () => send({ move: game.size * game.size });
+$("#resign").onclick = () => send({ resign: true });
 $("#file").onchange = async ({ target }) => {
   if (target.files[0]) await load(fetch("/api/replay", { method: "POST", body: await target.files[0].text() }));
 };

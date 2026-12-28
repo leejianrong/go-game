@@ -13,6 +13,7 @@
     <h1>goarena</h1>
     <nav aria-label="Views">
       <a href="#watch">Watch</a>
+      <a href="#play">Play</a>
       <a href="#replay">Replay</a>
     </nav>
   </header>
@@ -63,6 +64,20 @@
         <label>Board <select name="size"><option>5</option><option>7</option><option selected>9</option><option>13</option><option>19</option></select></label>
         <button class="primary">Start match</button>
       </form>
+
+      <div data-view="play">
+        <div id="turn-actions">
+          <button id="pass">Pass</button>
+          <button id="resign">Resign</button>
+        </div>
+        <form id="play-form">
+          <h2>New game</h2>
+          <label>Opponent <select name="bot" class="bots"></select></label>
+          <label>Your stones <select name="color"><option value="black">Black (moves first)</option><option value="white">White (+7.5 komi)</option></select></label>
+          <label>Board <select name="size"><option>5</option><option>7</option><option selected>9</option><option>13</option><option>19</option></select></label>
+          <button class="primary">Start game</button>
+        </form>
+      </div>
 
       <div data-view="replay">
         <h2>Saved games</h2>

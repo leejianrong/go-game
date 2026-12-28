@@ -15,7 +15,7 @@ function gradient(defs, id, inner, outer) {
   el("stop", { offset: "1", "stop-color": outer }, g);
 }
 
-export function drawBoard(svg, size, frame) {
+export function drawBoard(svg, size, frame, input = null) {
   svg.replaceChildren();
   svg.setAttribute("viewBox", `-1 -1 ${size + 1} ${size + 1}`);
   svg.dataset.board = frame?.board ?? ".".repeat(size * size);
@@ -47,6 +47,53 @@ export function drawBoard(svg, size, frame) {
   });
   if (frame.move !== null && frame.move < size * size) {
     el("circle", { class: "last", cx: frame.move % size, cy: Math.floor(frame.move / size), r: 0.2 }, svg);
+  }
+  if (input) addTargets(svg, size, frame, input);
+}
+
+// One focusable point for the whole board: arrow keys move it, Enter or a click plays.
+function addTargets(svg, size, frame, { color, cursor, play, moveCursor }) {
+  const targets = [];
+  for (let point = 0; point < size * size; point++) {
+    const cx = point % size;
+    const cy = Math.floor(point / size);
+    const open = frame.board[point] === ".";
+    const target = el(
+      "circle",
+      {
+        class: `target ${color}${open ? " open" : ""}`,
+        cx,
+        cy,
+        r: 0.47,
+        role: "button",
+        tabindex: point === cursor ? 0 : -1,
+        "data-point": point,
+        "aria-label": `${pointName(point, size)}${open ? "" : " (occupied)"}`,
+      },
+      svg,
+    );
+    target.onclick = () => play(point);
+    target.onkeydown = (event) => {
+      const next = {
+        ArrowLeft: cx > 0 && point - 1,
+        ArrowRight: cx < size - 1 && point + 1,
+        ArrowUp: cy > 0 && point - size,
+        ArrowDown: cy < size - 1 && point + size,
+      }[event.key];
+      if (next !== undefined) {
+        event.preventDefault();
+        if (next !== false) {
+          moveCursor(next);
+          targets[next].setAttribute("tabindex", 0);
+          target.setAttribute("tabindex", -1);
+          targets[next].focus();
+        }
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        play(point);
+      }
+    };
+    targets.push(target);
   }
 }
 

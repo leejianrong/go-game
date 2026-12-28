@@ -67,6 +67,14 @@ main {
 .white-stone { fill: url(#shell); stroke: #a9a392; stroke-width: 0.015; }
 .last { fill: none; stroke: var(--vermilion); stroke-width: 0.09; }
 
+.target { fill: transparent; cursor: pointer; outline: none; }
+.target.open.black:hover { fill: rgb(17 23 26 / 40%); }
+.target.open.white:hover { fill: rgb(255 255 255 / 60%); }
+.target:focus-visible { stroke: var(--indigo); stroke-width: 0.1; }
+
+#turn-actions { display: flex; gap: 8px; }
+#turn-actions button { flex: 1; }
+
 #tape { position: relative; height: 72px; margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 #chart { display: block; width: 100%; height: 100%; }
 #chart .zero { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -118,7 +126,7 @@ dd { margin: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
 #status { margin: 0; min-height: 1.45em; font-weight: 600; }
 #status.error { color: var(--vermilion); }
 
-form, [data-view="replay"] { display: flex; flex-direction: column; gap: 10px; }
+form, [data-view="play"], [data-view="replay"] { display: flex; flex-direction: column; gap: 10px; }
 [hidden] { display: none !important; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 label select { color: var(--ink); font-size: 15px; }

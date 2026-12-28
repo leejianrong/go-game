@@ -1,6 +1,8 @@
 """Local web board. Binds to 127.0.0.1 only; bot files are trusted code."""
 
 import asyncio
+import contextlib
+import json
 import socket
 import threading
 from pathlib import Path
@@ -15,6 +17,7 @@ from goarena.agents import BotLoadError, load_agent
 from goarena.match import play_match, save_sgf
 from goarena.sgf import SgfError, read_sgf
 from goarena.web.frames import frame, frames
+from goarena.web.human import HumanAgent
 
 STATIC = Path(__file__).parent / "static"
 HOSTS = ["127.0.0.1", "localhost", "testserver"]
@@ -50,6 +53,7 @@ def _same_origin(socket_: WebSocket) -> bool:
 def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)
+    seat = threading.Lock()
 
     def bot_path(name: str) -> Path:
         # Only files listed from the bots folder: loading a bot runs its code.
@@ -88,23 +92,31 @@ def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
             raise HTTPException(413, "SGF file is too large")
         return _replay(body.decode("utf-8", errors="replace"))
 
-    @app.websocket("/ws/watch")
-    async def watch(
-        websocket: WebSocket, black: str, white: str, size: int = 9, komi: float = 7.5
-    ) -> None:
+    async def open_socket(websocket: WebSocket) -> bool:
         if not _same_origin(websocket):
             await websocket.close(code=1008)
-            return
+            return False
         await websocket.accept()
-        try:
-            if not 5 <= size <= 19:
-                raise BotLoadError("board size must be between 5 and 19")
-            agents = [load_agent(bot_path(name)) for name in (black, white)]
-        except BotLoadError as error:
-            await websocket.send_json({"type": "error", "message": str(error)})
-            await websocket.close()
-            return
+        return True
 
+    async def fail(websocket: WebSocket, message: str) -> None:
+        await websocket.send_json({"type": "error", "message": message})
+        await websocket.close()
+
+    def load_bot(name: str, size: int):
+        if not 5 <= size <= 19:
+            raise BotLoadError("board size must be between 5 and 19")
+        return load_agent(bot_path(name))
+
+    async def stream(
+        websocket: WebSocket,
+        agents: tuple,
+        stem: str,
+        size: int,
+        komi: float,
+        human: HumanAgent | None = None,
+    ) -> None:
+        """Run a match in a thread and send each position to the browser."""
         loop = asyncio.get_running_loop()
         messages: asyncio.Queue = asyncio.Queue()
         closed = threading.Event()
@@ -133,22 +145,87 @@ def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
             )
             try:
                 result = play_match(*agents, size=size, komi=komi, time_limit=5, on_move=on_move)
-                path = save_sgf(result, runs, f"{black}-vs-{white}")
-                send({"type": "result", "game": path.name} | result.as_dict())
+                if not closed.is_set():
+                    path = save_sgf(result, runs, stem)
+                    send({"type": "result", "game": path.name} | result.as_dict())
             except _Closed:
                 pass
             finally:
                 send(None)
 
+        async def receive() -> None:
+            while True:
+                text = await websocket.receive_text()
+                if human is None:
+                    continue
+                try:
+                    request = json.loads(text)
+                    if request.get("resign"):
+                        human.resign()
+                    else:
+                        human.submit(request["move"])
+                except (ValueError, KeyError, AttributeError) as error:
+                    send({"type": "illegal", "message": str(error)})
+
         threading.Thread(target=run, daemon=True).start()
+        receiver = asyncio.create_task(receive())
         try:
-            while message := await messages.get():
+            while True:
+                next_message = asyncio.create_task(messages.get())
+                await asyncio.wait({next_message, receiver}, return_when=asyncio.FIRST_COMPLETED)
+                if receiver.done():
+                    next_message.cancel()
+                    break
+                if (message := next_message.result()) is None:
+                    await websocket.close()
+                    break
                 await websocket.send_json(message)
-            await websocket.close()
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
             closed.set()
+            receiver.cancel()
+            with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):
+                await receiver
+            if human:
+                human.resign()  # wake the match thread so it can end
+
+    @app.websocket("/ws/watch")
+    async def watch(
+        websocket: WebSocket, black: str, white: str, size: int = 9, komi: float = 7.5
+    ) -> None:
+        if not await open_socket(websocket):
+            return
+        try:
+            agents = (load_bot(black, size), load_bot(white, size))
+        except BotLoadError as error:
+            await fail(websocket, str(error))
+            return
+        await stream(websocket, agents, f"{black}-vs-{white}", size, komi)
+
+    @app.websocket("/ws/play")
+    async def play(
+        websocket: WebSocket, bot: str, color: str = "black", size: int = 9, komi: float = 7.5
+    ) -> None:
+        if not await open_socket(websocket):
+            return
+        # One human seat, so a second tab cannot take over a game in progress.
+        if not seat.acquire(blocking=False):
+            await fail(websocket, "A game is already being played in another tab")
+            return
+        try:
+            try:
+                opponent = load_bot(bot, size)
+            except BotLoadError as error:
+                await fail(websocket, str(error))
+                return
+            human = HumanAgent()
+            white = color == "white"
+            agents = (opponent, human) if white else (human, opponent)
+            stem = f"{bot}-vs-you" if white else f"you-vs-{bot}"
+            await stream(websocket, agents, stem, size, komi, human)
+        finally:
+            seat.release()
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

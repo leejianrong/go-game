@@ -126,7 +126,8 @@ def play_match(
             started = time.monotonic()
             move = agents[color].select_move(state, time_limit)
             elapsed = time.monotonic() - started
-            if time_limit is not None and elapsed > time_limit:
+            timed = time_limit is not None and getattr(agents[color], "timed", True)
+            if timed and elapsed > time_limit:
                 raise BotFailure("timeout", f"took {elapsed:.2f}s, limit {time_limit:g}s")
             state = state.play(move)
         except Exception as error:  # noqa: BLE001 - any bot error loses the game
