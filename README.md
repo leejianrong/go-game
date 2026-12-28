@@ -29,7 +29,6 @@ Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/leejianrong/go-game && cd go-game
 make install
-make serve    # web board; prints its URL
 uv run goarena play bots/random_bot.py bots/random_bot.py --seed 1
 ```
 
@@ -37,24 +36,25 @@ Two random bots play a 9x9 game and save it as SGF (`X` black, `O` white):
 
 ```
   A B C D E F G H J
-9 O O O . O O X . X
-8 O . O O . O X X X
-7 O O O O O O X X X
-6 O O O X X X . X .
-5 O O O X X . X . X
-4 . O X . X X X X X
-3 O X X X X X . X .
-2 X X X X X . X X X
-1 X X X . X X X X .
-118 moves. Black 54, White 34.5. Black wins (score)
+9 . X . X . X . X .
+8 X X X . X . X . X
+7 . X X X X X X X X
+6 X X . X . X . X .
+5 X . X . X X X X X
+4 X X X X X O X O O
+3 . X . X X O O O .
+2 X X X O O . O O O
+1 . X O O . O . O .
+107 moves. Black 61, White 27.5. Black wins (score)
 Saved runs/random_bot-vs-random_bot-1.sgf (seed 1)
 ```
 
-Replay any saved game, and check engine speed:
+Replay any saved game, check engine speed, or open the web board:
 
 ```bash
 uv run goarena show runs/random_bot-vs-random_bot-1.sgf    # final board, area score and recorded result
 make bench                      # random playouts on 9x9, over 10k moves/s on the dev machine
+make serve                      # web board; prints its URL, Ctrl+C stops it
 ```
 
 ## Watch, play and replay in the browser
