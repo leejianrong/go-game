@@ -4,6 +4,7 @@ import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from goarena.agents import Agent, Resign
 from goarena.engine import BLACK, WHITE, GameState, IllegalMove, Rules
@@ -138,3 +139,17 @@ def play_match(
     # A custom integer komi can tie; white wins ties so there is always a winner.
     reason = "score" if state.consecutive_passes >= 2 else "move_limit"
     return result(score.winner or WHITE, reason, scored=True)
+
+
+def save_sgf(result: Result, folder: Path, stem: str) -> Path:
+    """Write the game to the next free <stem>-<n>.sgf in folder."""
+    folder.mkdir(parents=True, exist_ok=True)
+    number = 1
+    while True:
+        path = folder / f"{stem}-{number}.sgf"
+        try:
+            with path.open("x", encoding="utf-8") as file:
+                file.write(result.sgf())
+            return path
+        except FileExistsError:
+            number += 1

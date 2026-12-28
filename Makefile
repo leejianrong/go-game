@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: bench help install lint fmt test test-integration check hooks audit clean
+.PHONY: bench help install lint fmt test test-integration test-e2e serve check hooks audit clean
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-18s %s\n",$$1,$$2}'
@@ -23,6 +23,12 @@ test-integration:  ## Slow layer: integration tests (CI also runs this)
 
 bench:  ## Random-playout speed on 9x9 (fails under 2000 moves/s)
 	uv run python scripts/bench_random.py
+
+test-e2e:  ## Browser tests (needs: uv run playwright install chromium)
+	uv run pytest tests/e2e -m e2e
+
+serve:  ## Open the web board
+	uv run goarena serve
 
 check: lint test  ## Everything the pre-push hook runs
 

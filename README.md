@@ -5,8 +5,8 @@
 A Go (the board game) arena for bots you write. One rules engine to watch games, train RL agents,
 play a bot you trained, and rank everyone's algorithms in a tournament.
 
-> **Status: pre-alpha.** The rules engine, SGF files, the bot interface and the match runner work.
-> The web board, Gymnasium environment and tournament runner are planned. See the
+> **Status: pre-alpha.** The rules engine, SGF files, the bot interface, the match runner and watch/replay in the
+> browser work. Human play, Gymnasium environment and tournament runner are planned. See the
 > [board](https://github.com/users/leejianrong/projects/2) and [slices](docs/SLICES.md).
 
 ```mermaid
@@ -17,7 +17,7 @@ flowchart LR
     G[Gymnasium env] --> E
     W[Web board<br/>watch, replay, play] --> E
     T[Tournament runner<br/>round robin, Elo] --> M
-    class M built
+    class M,W built
     classDef built fill:#dcefe9,stroke:#0e6b58
 ```
 
@@ -56,6 +56,17 @@ Replay any saved game, and check engine speed:
 uv run goarena show runs/random_bot-vs-random_bot-1.sgf    # final board, area score and recorded result
 make bench                      # random playouts on 9x9, over 10k moves/s on the dev machine
 ```
+
+## Watch and replay in the browser
+
+```bash
+uv run goarena serve    # http://127.0.0.1:8000
+```
+
+![A finished 9x9 game in the web board](docs/img/watch.png)
+
+Pick two bot files from `bots/`, watch the match, then scrub through any saved game. Bot files
+run as normal Python on your machine, so only add ones you trust.
 
 ## Write a bot
 
