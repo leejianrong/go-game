@@ -181,6 +181,93 @@ async function listBots() {
   if (!names.length) status("No bot files found. Start the server with --bots <folder>.", true);
 }
 
+function cell(tag, text, attrs = {}) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  Object.assign(node, attrs);
+  return node;
+}
+
+function row(...cells) {
+  const tr = document.createElement("tr");
+  tr.append(...cells);
+  return tr;
+}
+
+function listResults(report, run, filter, title) {
+  const items = report.games.filter(filter).map((g) => {
+    const button = cell("button", "");
+    button.append(
+      cell("span", `${g.black} (B) · ${g.white} (W)`),
+      cell("strong", `${g.winner_bot} · ${g.reason.replace("_", " ")}`),
+    );
+    button.onclick = async () => {
+      location.hash = "#replay";
+      await load(fetch(`/api/games/${encodeURIComponent(run)}/${encodeURIComponent(g.file)}`));
+    };
+    const item = document.createElement("li");
+    item.append(button);
+    return item;
+  });
+  $("#games-title").textContent = title;
+  $("#tournament-games").replaceChildren(...items);
+}
+
+async function showTournament(run) {
+  const response = await fetch(`/api/tournaments/${encodeURIComponent(run)}`);
+  const report = await response.json();
+  if (!response.ok) {
+    $("#rules").textContent = report.detail;
+    return;
+  }
+  const { size, komi, time_limit } = report.rules;
+  $("#rules").textContent = `${size}×${size} · komi ${komi} · ${time_limit}s per move · seed ${report.seed}`;
+
+  $("#standings").replaceChildren(
+    row(...["#", "Bot", "Rating", "Won", "Lost"].map((h) => cell("th", h))),
+    ...report.standings.map((s) =>
+      row(cell("td", s.rank), cell("th", s.bot), cell("td", Math.round(s.rating)), cell("td", s.wins), cell("td", s.losses)),
+    ),
+  );
+
+  const bots = report.standings.map((s) => s.bot);
+  $("#matrix").replaceChildren(
+    row(cell("td", ""), ...bots.map((b) => cell("th", b, { scope: "col" }))),
+    ...bots.map((a) =>
+      row(
+        cell("th", a, { scope: "row" }),
+        ...bots.map((b) => {
+          if (a === b) return cell("td", "", { className: "self" });
+          const won = report.wins[a][b];
+          const total = won + report.wins[b][a];
+          const button = cell("button", `${won}–${total - won}`, { ariaLabel: `${a} against ${b}: won ${won} of ${total}` });
+          const share = total ? won / total : 0;
+          button.style.setProperty("--share", `${Math.round(share * 100)}%`);
+          button.classList.toggle("strong", share > 0.55);
+          button.onclick = () =>
+            listResults(report, run, (g) => [g.black, g.white].includes(a) && [g.black, g.white].includes(b), `${a} vs ${b}`);
+          const td = document.createElement("td");
+          td.append(button);
+          return td;
+        }),
+      ),
+    ),
+  );
+  listResults(report, run, () => true, "Games");
+}
+
+async function listTournaments() {
+  const names = await (await fetch("/api/tournaments")).json();
+  $("#no-runs").hidden = names.length > 0;
+  $("#results").hidden = $("#tournaments .bar").hidden = !names.length;
+  const chosen = names.includes($("#run").value) ? $("#run").value : names[0];
+  $("#run").replaceChildren(...names.map((n) => new Option(n, n)));
+  if (chosen) {
+    $("#run").value = chosen;
+    await showTournament(chosen);
+  }
+}
+
 function route() {
   const links = [...document.querySelectorAll("nav a")];
   const view = links.find((a) => a.hash === location.hash)?.hash.slice(1) ?? "watch";
@@ -192,6 +279,9 @@ function route() {
     render();
   }
   if (view === "replay") listGames();
+  $("#tournaments").hidden = view !== "tournaments";
+  $("main").hidden = view === "tournaments";
+  if (view === "tournaments") listTournaments();
 }
 
 $("#watch-form").onsubmit = (event) => start(event, "watch");
@@ -218,6 +308,7 @@ $("#play").onclick = () => {
 };
 $("#speed").onchange = setSpeed;
 window.onhashchange = route;
+$("#run").onchange = ({ target }) => showTournament(target.value);
 
 setSpeed();
 route();

@@ -11,6 +11,7 @@ from goarena.engine import BLACK, GameState
 from goarena.match import play_match, save_sgf
 from goarena.remote import RemoteAgent, write_log
 from goarena.sgf import SgfError, read_sgf
+from goarena.tournament import bot_files, run_tournament
 
 
 def render_ascii(state: GameState) -> str:
@@ -89,11 +90,65 @@ def _play(args: argparse.Namespace) -> int:
     return 0
 
 
+def _new_folder(parent: Path) -> Path:
+    parent.mkdir(parents=True, exist_ok=True)
+    number = 1
+    while True:
+        folder = parent / f"tournament-{number}"
+        try:
+            folder.mkdir()
+            return folder
+        except FileExistsError:
+            number += 1
+
+
+def _tournament(args: argparse.Namespace) -> int:
+    if len(bot_files(args.folder)) < 2:
+        print(f"goarena: {args.folder} needs at least two bot files", file=sys.stderr)
+        return 2
+    out = _new_folder(args.out)
+
+    def progress(game: dict) -> None:
+        print(f"{game['file']}: {game['winner_bot']} wins ({game['reason']})", file=sys.stderr)
+
+    report = run_tournament(
+        args.folder,
+        out,
+        games=args.games,
+        seed=args.seed,
+        size=args.size,
+        komi=args.komi,
+        time_limit=args.time_limit,
+        jobs=args.jobs,
+        on_game=progress,
+    )
+    if args.json:
+        print(json.dumps(report | {"out": str(out)}))
+        return 0
+    print(
+        f"{args.size}x{args.size}, Chinese area scoring, positional superko, komi {args.komi:g}, "
+        f"{args.time_limit:g}s per move, seed {args.seed}"
+    )
+    width = max(len(row["bot"]) for row in report["standings"])
+    print(f"    {'Bot':<{width}}  Rating  W-L")
+    for row in report["standings"]:
+        record = f"{row['wins']}-{row['losses']}"
+        print(f"{row['rank']:>2}. {row['bot']:<{width}}  {row['rating']:>6.0f}  {record}")
+    print(f"Saved {out}")
+    return 0
+
+
 def _serve(args: argparse.Namespace) -> int:
     from goarena.web.server import serve
 
     serve(bots=args.bots, runs=args.runs, port=args.port)
     return 0
+
+
+def _positive(value: str) -> int:
+    if not value.isdigit() or int(value) < 1:
+        raise argparse.ArgumentTypeError("must be a whole number of at least 1")
+    return int(value)
 
 
 def _size(value: str) -> int:
@@ -121,6 +176,18 @@ def main(argv: list[str] | None = None) -> int:
     play.add_argument("--isolate", action="store_true", help="run each bot in its own process")
     play.add_argument("--json", action="store_true", help="print the result as JSON")
     play.set_defaults(run=_play)
+
+    tour = commands.add_parser("tournament", help="Round robin over a folder of bot files")
+    tour.add_argument("folder", type=Path, help="folder of bot files")
+    tour.add_argument("--games", type=_positive, default=2, help="games per colour per pair")
+    tour.add_argument("--seed", type=int, default=0)
+    tour.add_argument("--size", type=_size, default=9)
+    tour.add_argument("--komi", type=float, default=7.5)
+    tour.add_argument("--time-limit", type=float, default=5.0, help="seconds per move")
+    tour.add_argument("--jobs", type=_positive, default=1, help="games to run at once")
+    tour.add_argument("--out", type=Path, default=Path("runs"))
+    tour.add_argument("--json", action="store_true", help="print the results as JSON")
+    tour.set_defaults(run=_tournament)
 
     serve = commands.add_parser("serve", help="Open the web board on 127.0.0.1")
     serve.add_argument("--port", type=int, default=8000, help="0 picks a free port")

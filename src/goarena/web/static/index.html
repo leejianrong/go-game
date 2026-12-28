@@ -15,8 +15,34 @@
       <a href="#watch">Watch</a>
       <a href="#play">Play</a>
       <a href="#replay">Replay</a>
+      <a href="#tournaments">Tournaments</a>
     </nav>
   </header>
+
+  <section id="tournaments" aria-label="Tournament results" hidden>
+    <div class="bar">
+      <label>Run <select id="run"></select></label>
+      <span id="rules"></span>
+    </div>
+    <p id="no-runs" hidden>No tournaments yet. Run <code>goarena tournament bots</code>.</p>
+    <div id="results">
+      <div>
+        <h2>Standings
+          <button class="info" popovertarget="rating-help" aria-label="How ratings work">i</button>
+        </h2>
+        <p id="rating-help" popover>Bradley-Terry fit over every game, on an Elo scale averaging 1500. Few games per pair means wide uncertainty.</p>
+        <table id="standings"></table>
+      </div>
+      <div>
+        <h2>Head to head</h2>
+        <div class="scroll"><table id="matrix"></table></div>
+      </div>
+      <div>
+        <h2 id="games-title">Games</h2>
+        <ul id="tournament-games"></ul>
+      </div>
+    </div>
+  </section>
 
   <main>
     <section class="table" aria-label="Game">
