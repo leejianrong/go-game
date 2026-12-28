@@ -53,7 +53,7 @@ Replay any saved game, and check engine speed:
 
 ```bash
 uv run goarena show game.sgf    # final board, area score and recorded result
-make bench                      # random playouts on 9x9, about 18k moves/s here
+make bench                      # random playouts on 9x9, over 10k moves/s on the dev machine
 ```
 
 ## How it plays
