@@ -134,7 +134,11 @@ def run_tournament(
         return entry
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        played = list(pool.map(play, schedule(list(bots), games, seed)))
+        try:
+            played = list(pool.map(play, schedule(list(bots), games, seed)))
+        except KeyboardInterrupt:
+            pool.shutdown(cancel_futures=True)  # finish the games in progress, start no more
+            raise
 
     table = standings(list(bots), played)
     report = {

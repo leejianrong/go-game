@@ -112,6 +112,9 @@ function start(event, path) {
   const player =
     path === "play" ? { color: form.get("color"), sent: false, cursor: Math.floor((size * size) / 2) } : null;
   human = player;
+  // Never leave the previous game's board up, and clickable, while waiting for this one.
+  game = emptyGame(size);
+  render();
   const ws = new WebSocket(`ws://${location.host}/ws/${path}?${new URLSearchParams(form)}`);
   socket = ws;
   ws.onmessage = ({ data }) => {
@@ -138,7 +141,13 @@ function start(event, path) {
     render();
   };
   ws.onclose = () => {
-    if (ws === socket) socket = null;
+    if (ws !== socket) return;
+    socket = null;
+    if (game.outcome) return;
+    if (!$("#status").classList.contains("error")) status("Lost the connection to the server", true);
+    human = null;
+    game.following = false;
+    render();
   };
 }
 

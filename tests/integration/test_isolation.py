@@ -133,3 +133,42 @@ def test_cli_isolate_exits_0_when_a_bot_crashes(tmp_path):
     result = json.loads(output.stdout)
     assert result["reason"] == "crash"
     assert "bye" in (tmp_path / result["sgf"]).with_suffix(".log").read_text()
+
+
+def test_workers_exit_when_the_runner_is_killed(tmp_path):
+    pid_file = tmp_path / "pid"
+    body = f"""
+    open({str(pid_file)!r}, "w").write(str(os.getpid()))
+    time.sleep(60)
+    """
+    path = bot(tmp_path, body)
+    runner = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "goarena.cli",
+            "play",
+            str(path),
+            str(path),
+            "--isolate",
+            "--time-limit",
+            "60",
+        ],
+        cwd=tmp_path,
+    )
+    deadline = time.monotonic() + 20
+    while not (pid_file.exists() and pid_file.read_text()):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    runner.kill()
+    runner.wait()
+    status = Path(f"/proc/{pid_file.read_text()}/status")
+    deadline = time.monotonic() + 5
+    while status.exists() and "State:\tZ" not in status.read_text():
+        assert time.monotonic() < deadline, "the worker outlived the runner"
+        time.sleep(0.05)
+
+
+def test_a_very_long_exception_is_still_a_crash(tmp_path):
+    result, _ = play_isolated(bot(tmp_path, "raise RuntimeError('x' * 100_000)"), RANDOM, size=5)
+    assert result.reason == "crash"
