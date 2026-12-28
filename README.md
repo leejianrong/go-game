@@ -5,8 +5,8 @@
 A Go (the board game) arena for bots you write. One rules engine to watch games, train RL agents,
 play a bot you trained, and rank everyone's algorithms in a tournament.
 
-> **Status: pre-alpha.** The rules engine, SGF files, the bot interface, the match runner and the
-> web board (watch, play, replay) work. The Gymnasium environment and tournament runner are
+> **Status: pre-alpha.** The rules engine, SGF files, the bot interface, the match runner, the
+> web board (watch, play, replay) and the Gymnasium environment work. The tournament runner is
 > planned. See the [board](https://github.com/users/leejianrong/projects/2) and
 > [slices](docs/SLICES.md).
 
@@ -18,7 +18,7 @@ flowchart LR
     G[Gymnasium env] --> E
     W[Web board<br/>watch, replay, play] --> E
     T[Tournament runner<br/>round robin, Elo] --> M
-    class M,W built
+    class M,W,G built
     classDef built fill:#dcefe9,stroke:#0e6b58
 ```
 
@@ -96,6 +96,21 @@ uv run goarena play my_bot.py bots/random_bot.py --json
 ```
 
 An illegal move, an exception or a move slower than `--time-limit` (default 5s) loses the game.
+
+## Train an RL agent
+
+```python
+import gymnasium as gym
+import goarena.env  # registers goarena/Go-v0
+
+env = gym.make("goarena/Go-v0", board_size=9, agent_color="random")
+observation, info = env.reset(seed=0)
+observation["board"]  # your stones, theirs, last move, are you black: (4, 9, 9)
+observation["action_mask"]  # legal actions; 81 is pass
+```
+
+The opponent (random unless you pass `opponent=`) moves inside `step`. The reward is +1 or -1 at
+the end of the game. `uv run python examples/random_policy.py` runs a full loop.
 
 ## How it plays
 
