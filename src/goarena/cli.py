@@ -9,6 +9,7 @@ from pathlib import Path
 from goarena.agents import BotLoadError, load_agent
 from goarena.engine import BLACK, GameState
 from goarena.match import play_match, save_sgf
+from goarena.remote import RemoteAgent, write_log
 from goarena.sgf import SgfError, read_sgf
 
 
@@ -50,11 +51,18 @@ def _show(args: argparse.Namespace) -> int:
 
 
 def _play(args: argparse.Namespace) -> int:
+    load = RemoteAgent if args.isolate else load_agent
+    agents = []
     try:
-        black, white = load_agent(args.black), load_agent(args.white)
+        for path in (args.black, args.white):
+            agents.append(load(path))
     except BotLoadError as error:
         print(f"goarena: {error}", file=sys.stderr)
+        for agent in agents:
+            if args.isolate:
+                agent.close()
         return 2
+    black, white = agents
     seed = random.randrange(2**32) if args.seed is None else args.seed
     result = play_match(
         black,
@@ -65,6 +73,8 @@ def _play(args: argparse.Namespace) -> int:
         seed=seed,
     )
     path = save_sgf(result, args.out, f"{args.black.stem}-vs-{args.white.stem}")
+    if args.isolate:
+        write_log(path, black=black.close(), white=white.close())
     if args.json:
         print(json.dumps(result.as_dict() | {"seed": seed, "sgf": str(path)}))
         return 0
@@ -108,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     play.add_argument("--time-limit", type=float, default=5.0, help="seconds per move")
     play.add_argument("--seed", type=int, help="random seed (default: a new one, printed)")
     play.add_argument("--out", type=Path, default=Path("runs"), help="folder for the SGF")
+    play.add_argument("--isolate", action="store_true", help="run each bot in its own process")
     play.add_argument("--json", action="store_true", help="print the result as JSON")
     play.set_defaults(run=_play)
 

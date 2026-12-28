@@ -96,6 +96,9 @@ uv run goarena play my_bot.py bots/random_bot.py --json
 ```
 
 An illegal move, an exception or a move slower than `--time-limit` (default 5s) loses the game.
+Add `--isolate` to run each bot in its own process: then a hang or a hard crash also just loses,
+and anything the bot prints is saved in a `.log` beside the game. This contains mistakes, not
+malice: a bot file can still do anything your user account can.
 
 ## Train an RL agent
 
