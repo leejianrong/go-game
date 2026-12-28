@@ -6,14 +6,27 @@ prints is sent to stderr, so it cannot corrupt the replies.
 
 import os
 import sys
+import threading
+import time
 import traceback
 
 from goarena.agents import Resign, load_agent
 from goarena.engine import GameState, Rules
 from goarena.protocol import decode, encode, seed_bot
 
+# Error text is cut so that a reply always fits the runner's line limit.
+MAX_ERROR = 2_000
+
+
+def _exit_with_runner(runner: int) -> None:
+    """A killed or interrupted runner cannot clean up, so a busy bot has to notice by itself."""
+    while os.getppid() == runner:
+        time.sleep(0.5)
+    os._exit(1)
+
 
 def main() -> int:
+    threading.Thread(target=_exit_with_runner, args=(os.getppid(),), daemon=True).start()
     requests = os.fdopen(os.dup(0), encoding="utf-8")
     replies = os.fdopen(os.dup(1), "w", encoding="utf-8")
     with open(os.devnull) as devnull:
@@ -29,7 +42,7 @@ def main() -> int:
         agent = load_agent(sys.argv[1])
     except Exception as error:  # noqa: BLE001 - reported to the runner
         traceback.print_exc()
-        reply({"error": str(error)})
+        reply({"error": str(error)[:MAX_ERROR]})
         return 1
     reply({"name": str(agent.name), "version": str(agent.version)})
 
@@ -60,7 +73,7 @@ def main() -> int:
             state = state.play(move)
         except Exception as error:  # noqa: BLE001 - reported to the runner
             traceback.print_exc()
-            reply({"error": f"{type(error).__name__}: {error}"})
+            reply({"error": f"{type(error).__name__}: {error}"[:MAX_ERROR]})
     return 0
 
 

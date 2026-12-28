@@ -212,7 +212,11 @@ def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
         if not await open_socket(websocket):
             return
         try:
-            agents = (load_bot(black, size), load_bot(white, size))
+            # Loading runs the bot's code, which may be slow: keep it off the event loop.
+            agents = (
+                await asyncio.to_thread(load_bot, black, size),
+                await asyncio.to_thread(load_bot, white, size),
+            )
         except BotLoadError as error:
             await fail(websocket, str(error))
             return
@@ -230,7 +234,7 @@ def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
             return
         try:
             try:
-                opponent = load_bot(bot, size)
+                opponent = await asyncio.to_thread(load_bot, bot, size)
             except BotLoadError as error:
                 await fail(websocket, str(error))
                 return

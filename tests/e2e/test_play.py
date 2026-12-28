@@ -31,3 +31,19 @@ def test_keyboard_play_and_resigning(server, page):
     assert page.locator("#board").get_attribute("data-board")[41] == "X"
     page.click("#resign")
     expect(page.locator("#status")).to_have_text("White (random) wins by resignation")
+
+
+def test_a_refused_game_leaves_no_old_board_to_click(server, page, browser):
+    start(page, server)
+    page.click("#board [data-point='40']")
+    expect(page.locator("#counter")).to_contain_text("Move 2")
+    page.click("text=Watch")
+
+    other = browser.new_page()
+    start(other, server)  # takes the one human seat
+    page.click("nav >> text=Play")
+    page.click("text=Start game")
+    expect(page.locator("#status")).to_contain_text("another tab")
+    expect(page.locator("#board .target")).to_have_count(0)
+    expect(page.locator("#turn-actions")).to_be_hidden()
+    other.close()
