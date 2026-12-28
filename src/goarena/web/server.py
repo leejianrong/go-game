@@ -16,6 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from goarena.agents import BotLoadError, load_agent
 from goarena.match import play_match, save_sgf
 from goarena.sgf import SgfError, read_sgf
+from goarena.tournament import SCHEMA_VERSION
 from goarena.web.frames import frame, frames
 from goarena.web.human import HumanAgent
 
@@ -84,6 +85,20 @@ def create_app(bots: Path = Path("bots"), runs: Path = Path("runs")) -> FastAPI:
         if not (path.is_relative_to(runs.resolve()) and path.suffix == ".sgf" and path.is_file()):
             raise HTTPException(404, "No such game")
         return _replay(path.read_text(encoding="utf-8", errors="replace"))
+
+    @app.get("/api/tournaments")
+    def list_tournaments() -> list[str]:
+        paths = sorted(runs.glob("*/results.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        return [path.parent.name for path in paths]
+
+    @app.get("/api/tournaments/{name}")
+    def tournament(name: str) -> dict:
+        if name not in list_tournaments():
+            raise HTTPException(404, "No such tournament")
+        report = json.loads((runs / name / "results.json").read_text(encoding="utf-8"))
+        if report.get("schema_version") != SCHEMA_VERSION:
+            raise HTTPException(400, "Results were written by a different goarena version")
+        return report
 
     @app.post("/api/replay")
     async def replay(request: Request) -> dict:

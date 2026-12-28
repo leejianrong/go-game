@@ -5,10 +5,9 @@
 A Go (the board game) arena for bots you write. One rules engine to watch games, train RL agents,
 play a bot you trained, and rank everyone's algorithms in a tournament.
 
-> **Status: pre-alpha.** The rules engine, SGF files, the bot interface, the match runner, the
-> web board (watch, play, replay) and the Gymnasium environment work. The tournament runner is
-> planned. See the [board](https://github.com/users/leejianrong/projects/2) and
-> [slices](docs/SLICES.md).
+> **Status: pre-alpha.** The rules engine, bots and match runner, web board, Gymnasium environment
+> and tournament runner work. Stronger baseline bots are planned. See the
+> [board](https://github.com/users/leejianrong/projects/2) and [slices](docs/SLICES.md).
 
 ```mermaid
 flowchart LR
@@ -18,7 +17,7 @@ flowchart LR
     G[Gymnasium env] --> E
     W[Web board<br/>watch, replay, play] --> E
     T[Tournament runner<br/>round robin, Elo] --> M
-    class M,W,G built
+    class M,W,G,T built
     classDef built fill:#dcefe9,stroke:#0e6b58
 ```
 
@@ -99,6 +98,18 @@ An illegal move, an exception or a move slower than `--time-limit` (default 5s) 
 Add `--isolate` to run each bot in its own process: then a hang or a hard crash also just loses,
 and anything the bot prints is saved in a `.log` beside the game. This contains mistakes, not
 malice: a bot file can still do anything your user account can.
+
+## Run a tournament
+
+Put your bot files in one folder, then:
+
+```bash
+uv run goarena tournament bots --games 2 --seed 1
+```
+
+Every pair plays both colours, each bot in its own process. Results, ratings and every game's SGF
+go to `runs/tournament-<n>/` ([format](docs/tournament-results.md)); `goarena serve` shows the
+standings and head-to-head table and replays any game.
 
 ## Train an RL agent
 
