@@ -3,25 +3,24 @@
 [![ci](https://github.com/leejianrong/go-game/actions/workflows/ci.yml/badge.svg)](https://github.com/leejianrong/go-game/actions/workflows/ci.yml)
 
 A Go (the board game) arena for bots you write. One rules engine to watch games, train RL agents,
-play a bot you trained, and rank everyone's algorithms in a tournament.
+play a bot you trained, and rank everyone's algorithms in a tournament. It comes with random,
+Monte Carlo tree search and minimax bots to beat.
 
-> **Status: pre-alpha.** The rules engine, bots and match runner, web board, Gymnasium environment
-> and tournament runner work. Stronger baseline bots are planned. See the
-> [board](https://github.com/users/leejianrong/projects/2) and [slices](docs/SLICES.md).
+> **Status: pre-alpha.** Everything in the diagram works. The rules and interfaces may still
+> change. See the [board](https://github.com/users/leejianrong/projects/2) and
+> [slices](docs/SLICES.md).
 
 ```mermaid
 flowchart LR
     E[Go engine<br/>rules, superko, scoring, SGF]:::built
-    B[Bots<br/>random, MCTS, minimax, RL] --> M[Match runner]
+    B[Bots<br/>random, MCTS, minimax, yours] --> M[Match runner]
     M --> E
     G[Gymnasium env] --> E
     W[Web board<br/>watch, replay, play] --> E
     T[Tournament runner<br/>round robin, Elo] --> M
-    class M,W,G,T built
+    class M,B,W,G,T built
     classDef built fill:#dcefe9,stroke:#0e6b58
 ```
-
-Green is built. Everything else is on the roadmap.
 
 ## Quick start
 
@@ -30,6 +29,7 @@ Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/leejianrong/go-game && cd go-game
 make install
+make serve    # web board; prints its URL
 uv run goarena play bots/random_bot.py bots/random_bot.py --seed 1
 ```
 
@@ -60,7 +60,7 @@ make bench                      # random playouts on 9x9, over 10k moves/s on th
 ## Watch, play and replay in the browser
 
 ```bash
-uv run goarena serve    # http://127.0.0.1:8000
+uv run goarena serve    # prints the URL, http://127.0.0.1:8000 if that port is free
 ```
 
 ![A finished 9x9 game in the web board](docs/img/watch.png)
@@ -91,8 +91,10 @@ def make_agent():
 ```
 
 ```bash
-uv run goarena play my_bot.py bots/random_bot.py --json
+uv run goarena play my_bot.py bots/mcts_bot.py --json
 ```
+
+More in [Write your first bot](docs/write-your-first-bot.md).
 
 An illegal move, an exception or a move slower than `--time-limit` (default 5s) loses the game.
 Add `--isolate` to run each bot in its own process: then a hang or a hard crash also just loses,
@@ -125,6 +127,7 @@ observation["action_mask"]  # legal actions; 81 is pass
 
 The opponent (random unless you pass `opponent=`) moves inside `step`. The reward is +1 or -1 at
 the end of the game. `uv run python examples/random_policy.py` runs a full loop.
+[Train a bot and play it](docs/train-and-play.md) covers turning a checkpoint into a bot.
 
 ## How it plays
 

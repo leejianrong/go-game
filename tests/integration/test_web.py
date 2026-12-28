@@ -1,3 +1,8 @@
+import signal
+import socket
+import subprocess
+import sys
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -5,7 +10,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from goarena.sgf import write_sgf
-from goarena.web.server import create_app
+from goarena.web.server import _bind, create_app
 
 pytestmark = pytest.mark.integration
 
@@ -90,3 +95,29 @@ def test_only_one_human_seat(client):
             assert "already being played" in second.receive_json()["message"]
     with client.websocket_connect(url) as again:
         assert again.receive_json()["type"] == "start"
+
+
+def test_a_busy_default_port_falls_back_but_a_named_one_fails(monkeypatch):
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        monkeypatch.setattr("goarena.web.server.DEFAULT_PORT", port)
+        with _bind(None) as listener:
+            assert listener.getsockname()[1] != port
+        with pytest.raises(OSError):
+            _bind(port)
+
+
+def test_ctrl_c_stops_the_server_quietly(tmp_path):
+    process = subprocess.Popen(
+        [sys.executable, "-m", "goarena.cli", "serve", "--port", "0", "--runs", str(tmp_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    url = process.stdout.readline().split()[-1]
+    urllib.request.urlopen(f"{url}/api/bots", timeout=10).close()  # it is up and serving
+    process.send_signal(signal.SIGINT)
+    _, errors = process.communicate(timeout=10)
+    assert (process.returncode, errors) == (0, "")

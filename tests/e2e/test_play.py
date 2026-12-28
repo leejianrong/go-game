@@ -4,8 +4,9 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.e2e
 
 
-def start(page, server):
+def start(page, server, bot="random_bot"):
     page.goto(f"{server}/#play")
+    page.select_option("#play-form select[name=bot]", bot)
     page.click("text=Start game")
     expect(page.locator("#pass")).to_be_enabled()
 
@@ -47,3 +48,17 @@ def test_a_refused_game_leaves_no_old_board_to_click(server, page, browser):
     expect(page.locator("#board .target")).to_have_count(0)
     expect(page.locator("#turn-actions")).to_be_hidden()
     other.close()
+
+
+def test_a_whole_game_against_the_checkpoint_template(server, page):
+    page.goto(f"{server}/#play")
+    page.select_option("#play-form select[name=size]", "5")
+    page.select_option("#play-form select[name=bot]", "checkpoint_agent")
+    page.click("text=Start game")
+    # Passing every turn: the bot fills the board, then passes back and the game is scored.
+    for _ in range(40):
+        expect(page.locator("#pass:enabled, #status:has-text('wins')").first).to_be_visible()
+        if "wins" in page.locator("#status").inner_text():
+            break
+        page.click("#pass")
+    expect(page.locator("#status")).to_contain_text("wins")

@@ -64,6 +64,18 @@ def load_agent(path: str | Path) -> Agent:
     return agent
 
 
+def sensible_moves(state: GameState) -> list[int]:
+    """Legal points that do not fill the mover's own eye. Never includes pass."""
+    neighbors, _ = _board_tables(state.size)
+    position = state.board.ravel()
+    return [
+        move
+        for move in state.legal_moves()
+        if move != state.pass_move
+        and any(position[adjacent] != state.to_move for adjacent in neighbors[move])
+    ]
+
+
 class RandomAgent(Agent):
     """Plays a random legal move, never fills its own eye, and passes when nothing else is left."""
 
@@ -79,12 +91,5 @@ class RandomAgent(Agent):
             self._random = random.Random(random.getrandbits(64))
 
     def select_move(self, state: GameState, time_limit: float | None = None) -> int:
-        neighbors, _ = _board_tables(state.size)
-        position = state.board.ravel()
-        moves = [
-            move
-            for move in state.legal_moves()
-            if move != state.pass_move
-            and any(position[adjacent] != state.to_move for adjacent in neighbors[move])
-        ]
+        moves = sensible_moves(state)
         return self._random.choice(moves) if moves else state.pass_move
