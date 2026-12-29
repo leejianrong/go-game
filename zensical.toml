@@ -1,0 +1,25 @@
+[project]
+site_name = "goarena"
+site_description = "Play Go, write bots, and compare them in tournaments."
+repo_url = "https://github.com/leejianrong/go-game"
+docs_dir = "docs"
+site_dir = "site"
+nav = [
+    {"Home" = "index.md"},
+    {"Guides" = [{"Getting started" = "guides/quick-start.md"}, {"Write your first bot" = "write-your-first-bot.md"}, {"Build better bots" = "guides/better-bots.md"}, {"Play and replay" = "guides/web-board.md"}, {"Run a tournament" = "guides/tournaments.md"}, {"Train an agent" = "train-and-play.md"}, {"Game rules" = "guides/rules.md"}]},
+    {"Reference" = [{"Command line" = "reference/cli.md"}, {"Agent API" = "reference/agent.md"}, {"Gymnasium" = "reference/gymnasium.md"}, {"Tournament files" = "tournament-results.md"}]},
+    {"Technical" = [{"Architecture" = "technical/architecture.md"}, {"Game flows" = "technical/game-flows.md"}, {"Design decisions" = "technical/decisions.md"}]},
+]
+
+# Keep planning records and the unused game-board screenshot out of the website.
+exclude_docs = """
+/PLAN.md
+/QUESTIONS.md
+/SLICES.md
+/plan.html
+/adr/
+/img/
+"""
+
+[project.theme]
+custom_dir = "overrides/goarena"

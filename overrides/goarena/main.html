@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% if page.url %}{{ page.title | striptags | e }} — {% endif %}{{ config.site_name | e }}</title>
+{% if page.canonical_url %}<link rel="canonical" href="{{page.canonical_url | e}}">{% endif %}
+<link rel="stylesheet" href="{{ 'assets/goarena/flow.css' | url }}">
+<script defer src="{{ 'assets/goarena/chapters.js' | url }}"></script>
+<script defer src="{{ 'assets/goarena/flow.js' | url }}"></script>
+</head>
+<body data-url="{{ page.url | e }}" data-root="{{ base_url | e }}/" data-home="{% if not page.url or page.url == 'index.html' %}yes{% else %}no{% endif %}">
+<noscript>
+  <style>#shell{display:none}</style>
+  <div style="max-width:48rem;margin:auto;padding:2rem">
+    <a href="{{base_url}}/">Home</a>
+    {% for group in nav.items %}{% if group.children %}
+    <h2>{{group.title}}</h2>
+    {% for link in group.children %}<p><a href="{{link.url | url}}">{{link.title}}</a></p>{% endfor %}
+    {% endif %}{% endfor %}
+    {{page.content}}
+  </div>
+</noscript><div id="shell">
+<header>
+
+<nav id="sections" aria-label="Sections"></nav>
+<div class="util"><button onclick="searchPages()" aria-label="Search documentation"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="8.4" cy="8.4" r="6.65"/><path d="M13 13l5.5 5.5"/></svg><span class="hide">Search</span></button><a href="https://github.com/leejianrong/go-game" target="_blank" rel="noopener">GitHub</a></div></header>
+<main id="home" hidden><div id="deck">
+<div class="row">
+<div id="pageCode" class="mono red"></div>
+<div class="headline"><button class="pageLink" id="pageLink" onclick="openCurrent()"><h1 id="sectionName"></h1></button><p id="blurb"></p></div>
+<div class="pagers"><div class="mono" id="number"></div><button aria-label="Previous page" onclick="step(-1)"><svg viewBox="0 0 24 24"><path d="M16 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button><button aria-label="Next page" onclick="step(1)"><svg viewBox="0 0 24 24"><path d="M8 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button></div>
+</div>
+<div id="track" aria-label="Browse pages"></div>
+<div class="toolbar"><span class="mono desktop">Hover to browse<span class="red"> / </span>Click to open</span><div id="steps"></div><button class="allToggle desktop" onclick="showList()"><svg width="16" height="16" stroke="currentColor"><path d="M0 3h16M0 8h16M0 13h16" stroke-width="1.5"/></svg>All pages</button></div>
+</div></main>
+<main id="list" hidden></main>
+<main id="article" hidden>
+ <div class="side"><a class="back" id="backLink" href="{{base_url}}/">Close page ×</a><div id="others"></div></div>
+ <div id="bodyText">
+   <div class="mono red" id="crumb"></div>
+   {% if page.url and page.url != 'index.html' %}
+     {% if "<h1" not in page.content %}<h1>{{ page.title | e }}</h1>{% endif %}
+     {{ page.content }}
+   {% endif %}
+   <div class="artnav mono" id="articleNav"></div>
+ </div>
+ <aside id="rail"></aside>
+</main>
+<footer><button class="grid" onclick="toggleGrid()" id="grid" aria-pressed="true"><i class="dot"></i><i class="dot black"></i><span id="display">Grid on</span></button><button class="mobile" id="phoneIndex" onclick="showList()">All pages</button><span class="desktop">Go bot documentation</span><span style="justify-self:end" class="desktop">← → Browse &nbsp; / &nbsp; Enter Open</span><span class="mobile">Swipe to browse</span></footer>
+</div>
+<dialog id="search"><div class="row"><input type="search" id="query" placeholder="Find a page" aria-label="Find a page" autocomplete="off"><button class="mono" onclick="$('search').close()">Esc</button></div><div id="results"></div></dialog>
+</body>
+</html>
