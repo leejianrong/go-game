@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: bench help install lint fmt test test-integration test-e2e serve check hooks audit clean
+.PHONY: bench help install lint fmt test test-integration test-e2e serve docs docs-serve check hooks audit clean
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-18s %s\n",$$1,$$2}'
@@ -29,6 +29,12 @@ test-e2e:  ## Browser tests (needs: uv run playwright install chromium)
 
 serve:  ## Open the web board
 	uv run goarena serve
+
+docs:  ## Build the documentation and check its links
+	uv run --locked --group docs --python 3.12 zensical build --strict
+
+docs-serve:  ## Preview the documentation on a free local port
+	uv run --locked --group docs --python 3.12 python scripts/serve_docs.py
 
 check: lint test  ## Everything the pre-push hook runs
 

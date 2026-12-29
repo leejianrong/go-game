@@ -137,6 +137,12 @@ the end of the game. `uv run python examples/random_policy.py` runs a full loop.
 
 Why these choices: [docs/adr/](docs/adr/). Full plan: [docs/PLAN.md](docs/PLAN.md).
 
+## Documentation preview
+
+Run `make docs-serve` from the repository root and open the local address it prints.
+See [Contributing](CONTRIBUTING.md#documentation) for the PowerShell commands and the
+page source files.
+
 ## Contributing
 
 Bug reports and ideas go in [issues](https://github.com/leejianrong/go-game/issues). To work on

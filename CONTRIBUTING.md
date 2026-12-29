@@ -13,6 +13,27 @@ make            # list all targets
 
 Install [gitleaks](https://github.com/gitleaks/gitleaks) too, or the hook skips the secret scan.
 
+## Documentation
+
+From the repository root, run `make docs` to build the site and check internal links.
+Run `make docs-serve` to preview it. The docs commands use Python 3.12 and the locked
+`docs` dependency group.
+
+In PowerShell, you can run the same commands directly without Make:
+
+```powershell
+uv run --locked --group docs --python 3.12 zensical build --strict
+uv run --locked --group docs --python 3.12 python scripts/serve_docs.py
+```
+
+If uv is available only in the project's virtual environment, replace `uv` with
+`& .\.venv\Scripts\uv.exe` in those commands.
+
+Open the address printed by the preview and press **Ctrl+C** in the terminal to stop it.
+Edit [the homepage](docs/index.md) or [Getting started](docs/guides/quick-start.md)
+while the preview is running to see your changes. Navigation and publishing exclusions
+are set in `zensical.toml`. The generated `site/` directory is ignored by Git.
+
 ## Before you push
 
 ```bash
