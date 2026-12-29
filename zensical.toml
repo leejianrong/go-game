@@ -1,5 +1,6 @@
 [project]
 site_name = "goarena"
+site_url = "https://leejianrong.github.io/go-game/"
 site_description = "Play Go, write bots, and compare them in tournaments."
 repo_url = "https://github.com/leejianrong/go-game"
 docs_dir = "docs"
