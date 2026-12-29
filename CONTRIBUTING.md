@@ -19,6 +19,9 @@ From the repository root, run `make docs` to build the site and check internal l
 Run `make docs-serve` to preview it. The docs commands use Python 3.12 and the locked
 `docs` dependency group.
 
+The `docs` workflow publishes the site to <https://leejianrong.github.io/go-game/> when docs
+change on `main`. To redeploy by hand, run it from the Actions tab (anyone with write access can).
+
 In PowerShell, you can run the same commands directly without Make:
 
 ```powershell
